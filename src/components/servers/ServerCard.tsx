@@ -207,9 +207,9 @@ export const ServerCard: React.FC<ServerCardProps> = React.memo(
 
         {/* Live Network Speed + Full-Width Live Waveform */}
         <div className="mt-4 w-full border-t border-[#F0EEE9] dark:border-[#222226] pt-3">
-          <div className="flex items-center justify-between gap-4">
-            <div className="shrink-0 space-y-1 font-mono text-[11px] tabular-nums">
-              <div className="flex items-center gap-1.5 text-[#171717] dark:text-[#F4F4F5]">
+          <div className="flex items-center justify-between gap-3">
+            <div className="shrink-0 space-y-1 font-mono text-[11px] tabular-nums whitespace-nowrap">
+              <div className="flex items-center gap-1.5 whitespace-nowrap text-[#171717] dark:text-[#F4F4F5]">
                 <ArrowUp
                   className="h-3 w-3 shrink-0 text-[#EA580C] dark:text-[#F97316]"
                   aria-hidden="true"
@@ -217,19 +217,23 @@ export const ServerCard: React.FC<ServerCardProps> = React.memo(
                 <AnimatedNumber
                   value={item.netUp}
                   format={(v) => formatSpeed(v)}
-                  className="font-medium"
+                  className="font-medium whitespace-nowrap"
                 />
               </div>
-              <div className="flex items-center gap-1.5 text-[#52525B] dark:text-[#A1A1AA]">
+              <div className="flex items-center gap-1.5 whitespace-nowrap text-[#52525B] dark:text-[#A1A1AA]">
                 <ArrowDown
                   className="h-3 w-3 shrink-0 text-[#2563EB] dark:text-[#3B82F6]"
                   aria-hidden="true"
                 />
-                <AnimatedNumber value={item.netDown} format={(v) => formatSpeed(v)} />
+                <AnimatedNumber
+                  value={item.netDown}
+                  format={(v) => formatSpeed(v)}
+                  className="whitespace-nowrap"
+                />
               </div>
             </div>
 
-            <div className="min-w-[104px] flex-1">
+            <div className="min-w-[68px] flex-1">
               <NetSparkline
                 samples={netSamples}
                 width={176}

@@ -255,110 +255,164 @@ export const FleetRegionalBar: React.FC<FleetRegionalBarProps> = ({
 
   return (
     <section aria-label="Fleet status and regions" className="space-y-5">
-      {/* Top single-line Fleet Pulse Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-[#E8E6E1] dark:border-[#27272A] pb-4">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          {/* Online count */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] px-3 py-1 text-xs font-mono tabular-nums">
-            <span
-              className={cn(
-                'h-2 w-2 rounded-full shrink-0',
-                allOnline
-                  ? 'bg-[#16A34A] dark:bg-[#22C55E]'
-                  : fleetStats.onlineServers > 0
-                    ? 'bg-[#D97706] dark:bg-[#F59E0B]'
-                    : 'bg-[#DC2626] dark:bg-[#EF4444]'
-              )}
-              aria-hidden="true"
-            />
-            <span className="font-semibold text-[#171717] dark:text-[#F4F4F5]">
-              {fleetStats.onlineServers}
-            </span>
-            <span className="text-[#71717A] dark:text-[#A1A1AA]">
-              / {fleetStats.totalServers} online
-            </span>
+      {/* Top Fleet Pulse Strip: crisp 2-row layout on mobile, single horizontal strip on md+ */}
+      <div className="flex flex-col gap-3 border-b border-[#E8E6E1] dark:border-[#27272A] pb-4 md:flex-row md:items-center md:justify-between md:gap-x-6">
+        {/* Mobile Row 1 (Status + Regions toggle) / Desktop Left Cluster */}
+        <div className="flex items-center justify-between gap-2 md:contents">
+          <div className="flex min-w-0 items-center gap-x-5 gap-y-2 md:flex-wrap">
+            {/* Online count */}
+            <div className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] px-3 py-1 text-xs font-mono tabular-nums">
+              <span
+                className={cn(
+                  'h-2 w-2 rounded-full shrink-0',
+                  allOnline
+                    ? 'bg-[#16A34A] dark:bg-[#22C55E]'
+                    : fleetStats.onlineServers > 0
+                      ? 'bg-[#D97706] dark:bg-[#F59E0B]'
+                      : 'bg-[#DC2626] dark:bg-[#EF4444]'
+                )}
+                aria-hidden="true"
+              />
+              <span className="font-semibold text-[#171717] dark:text-[#F4F4F5]">
+                {fleetStats.onlineServers}
+              </span>
+              <span className="text-[#71717A] dark:text-[#A1A1AA]">
+                / {fleetStats.totalServers} online
+              </span>
+            </div>
+
+            {/* Live total Upload & Download (desktop inline) */}
+            <div className="hidden md:flex items-center gap-5 font-mono text-sm tabular-nums whitespace-nowrap">
+              <span
+                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                title="Fleet upload throughput"
+              >
+                <ArrowUp
+                  className="h-3.5 w-3.5 shrink-0 text-[#EA580C] dark:text-[#F97316]"
+                  aria-hidden="true"
+                />
+                <AnimatedNumber
+                  value={fleetStats.totalNetUpSpeed}
+                  format={(v) => formatSpeed(v)}
+                  className="font-semibold text-[#171717] dark:text-[#F4F4F5] whitespace-nowrap"
+                />
+              </span>
+
+              <span
+                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                title="Fleet download throughput"
+              >
+                <ArrowDown
+                  className="h-3.5 w-3.5 shrink-0 text-[#2563EB] dark:text-[#3B82F6]"
+                  aria-hidden="true"
+                />
+                <AnimatedNumber
+                  value={fleetStats.totalNetDownSpeed}
+                  format={(v) => formatSpeed(v)}
+                  className="font-semibold text-[#171717] dark:text-[#F4F4F5] whitespace-nowrap"
+                />
+              </span>
+            </div>
+
+            {/* Quiet inline fleet resource summary */}
+            <div className="hidden xl:flex items-center gap-2 whitespace-nowrap text-xs font-mono tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
+              <span>CPU {formatPercent(fleetStats.avgCpuPercent, 1)}</span>
+              <span aria-hidden="true" className="opacity-45">·</span>
+              <span>RAM {formatPercent(fleetStats.memPercent, 1)}</span>
+              <span aria-hidden="true" className="opacity-45">·</span>
+              <span>Disk {formatPercent(fleetStats.diskPercent, 0)}</span>
+              <span aria-hidden="true" className="opacity-45">·</span>
+              <span>{fleetStats.totalCores} vCPU</span>
+            </div>
           </div>
 
-          {/* Live total Upload & Download */}
-          <div className="flex items-center gap-5 font-mono text-sm tabular-nums">
-            <span className="inline-flex items-baseline gap-1.5" title="Fleet upload throughput">
+          {/* Right cluster: active region pill + desktop sparkline + Regions toggle */}
+          <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+            {activeRegionObj && (
+              <button
+                type="button"
+                onClick={() => onSelectRegion('all')}
+                className="inline-flex max-w-[120px] items-center gap-1 rounded-full border border-[#18181B]/20 dark:border-[#F4F4F5]/20 bg-[#FFFFFF] dark:bg-[#151518] px-2.5 py-1 text-xs font-medium text-[#171717] dark:text-[#F4F4F5] hover:bg-[#F1EFEA] dark:hover:bg-[#1D1D22] transition-colors cursor-pointer"
+              >
+                <span className="truncate">{activeRegionObj.name}</span>
+                <X className="h-3 w-3 shrink-0 text-[#71717A]" aria-hidden="true" />
+              </button>
+            )}
+
+            <NetSparkline
+              samples={fleetNetHistory}
+              width={96}
+              height={24}
+              showLiveDot={fleetStats.onlineServers > 0}
+              className="hidden md:block"
+            />
+
+            {regions.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setRegionsOpen((v) => !v)}
+                aria-expanded={regionsOpen}
+                className="inline-flex shrink-0 items-center gap-1.5 sm:gap-2 rounded-full border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[#171717] dark:text-[#F4F4F5] hover:border-[#D4D2CC] dark:hover:border-[#3F3F46] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Globe2 className="h-3.5 w-3.5 text-[#71717A] dark:text-[#A1A1AA]" aria-hidden="true" />
+                <span>
+                  {regions.length} {regions.length === 1 ? 'region' : 'regions'}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    'h-3.5 w-3.5 text-[#71717A] dark:text-[#A1A1AA] transition-transform duration-200',
+                    regionsOpen && 'rotate-180'
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Mobile Row 2: Dedicated Bandwidth + Live Waveform strip (never breaks mid-number) */}
+        <div className="flex items-center justify-between gap-3 md:hidden">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1 font-mono text-[13px] tabular-nums">
+            <span
+              className="inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              title="Fleet upload throughput"
+            >
               <ArrowUp
-                className="h-3.5 w-3.5 shrink-0 self-center text-[#EA580C] dark:text-[#F97316]"
+                className="h-3.5 w-3.5 shrink-0 text-[#EA580C] dark:text-[#F97316]"
                 aria-hidden="true"
               />
               <AnimatedNumber
                 value={fleetStats.totalNetUpSpeed}
                 format={(v) => formatSpeed(v)}
-                className="font-semibold text-[#171717] dark:text-[#F4F4F5]"
+                className="font-semibold text-[#171717] dark:text-[#F4F4F5] whitespace-nowrap"
               />
             </span>
 
-            <span className="inline-flex items-baseline gap-1.5" title="Fleet download throughput">
+            <span
+              className="inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              title="Fleet download throughput"
+            >
               <ArrowDown
-                className="h-3.5 w-3.5 shrink-0 self-center text-[#2563EB] dark:text-[#3B82F6]"
+                className="h-3.5 w-3.5 shrink-0 text-[#2563EB] dark:text-[#3B82F6]"
                 aria-hidden="true"
               />
               <AnimatedNumber
                 value={fleetStats.totalNetDownSpeed}
                 format={(v) => formatSpeed(v)}
-                className="font-semibold text-[#171717] dark:text-[#F4F4F5]"
+                className="font-semibold text-[#171717] dark:text-[#F4F4F5] whitespace-nowrap"
               />
             </span>
           </div>
 
-          {/* Quiet inline fleet resource summary */}
-          <div className="hidden lg:flex items-center gap-2 text-xs font-mono tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
-            <span>CPU {formatPercent(fleetStats.avgCpuPercent, 1)}</span>
-            <span aria-hidden="true" className="opacity-45">·</span>
-            <span>RAM {formatPercent(fleetStats.memPercent, 1)}</span>
-            <span aria-hidden="true" className="opacity-45">·</span>
-            <span>Disk {formatPercent(fleetStats.diskPercent, 0)}</span>
-            <span aria-hidden="true" className="opacity-45">·</span>
-            <span>{fleetStats.totalCores} vCPU</span>
+          <div className="w-20 shrink-0 sm:w-28">
+            <NetSparkline
+              samples={fleetNetHistory}
+              width={96}
+              height={24}
+              responsive
+              showLiveDot={fleetStats.onlineServers > 0}
+            />
           </div>
-        </div>
-
-        {/* Right: Micro sparkline + Regions disclosure toggle */}
-        <div className="flex items-center gap-3 shrink-0">
-          {activeRegionObj && (
-            <button
-              type="button"
-              onClick={() => onSelectRegion('all')}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#18181B]/20 dark:border-[#F4F4F5]/20 bg-[#FFFFFF] dark:bg-[#151518] px-2.5 py-1 text-xs font-medium text-[#171717] dark:text-[#F4F4F5] hover:bg-[#F1EFEA] dark:hover:bg-[#1D1D22] transition-colors cursor-pointer"
-            >
-              <span>{activeRegionObj.name}</span>
-              <X className="h-3 w-3 text-[#71717A]" aria-hidden="true" />
-            </button>
-          )}
-
-          <NetSparkline
-            samples={fleetNetHistory}
-            width={96}
-            height={24}
-            showLiveDot={fleetStats.onlineServers > 0}
-            className="hidden sm:block"
-          />
-
-          {regions.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setRegionsOpen((v) => !v)}
-              aria-expanded={regionsOpen}
-              className="inline-flex items-center gap-2 rounded-full border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] px-3 py-1.5 text-xs font-medium text-[#171717] dark:text-[#F4F4F5] hover:border-[#D4D2CC] dark:hover:border-[#3F3F46] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Globe2 className="h-3.5 w-3.5 text-[#71717A] dark:text-[#A1A1AA]" aria-hidden="true" />
-              <span>
-                {regions.length} {regions.length === 1 ? 'region' : 'regions'}
-              </span>
-              <ChevronDown
-                className={cn(
-                  'h-3.5 w-3.5 text-[#71717A] dark:text-[#A1A1AA] transition-transform duration-200',
-                  regionsOpen && 'rotate-180'
-                )}
-                aria-hidden="true"
-              />
-            </button>
-          )}
         </div>
       </div>
 
@@ -406,12 +460,12 @@ export const FleetRegionalBar: React.FC<FleetRegionalBarProps> = ({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-3.5 pl-8 font-mono text-[11px] tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
-                    <span className="inline-flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-x-3.5 gap-y-0.5 pl-8 font-mono text-[11px] tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
                       <span className="text-[#EA580C] dark:text-[#F97316]" aria-hidden="true">↑</span>
                       <span>{formatSpeed(region.netUp)}</span>
                     </span>
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
                       <span className="text-[#2563EB] dark:text-[#3B82F6]" aria-hidden="true">↓</span>
                       <span>{formatSpeed(region.netDown)}</span>
                     </span>
