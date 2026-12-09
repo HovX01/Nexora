@@ -62,6 +62,8 @@ export const MonitoringChart: React.FC<MonitoringChartProps> = React.memo(
 
     const gradientPrefix = React.useId().replace(/:/g, '');
 
+    const latestPoint = data.length > 0 ? data[data.length - 1] : null;
+
     return (
       <div
         className={cn(
@@ -78,17 +80,36 @@ export const MonitoringChart: React.FC<MonitoringChartProps> = React.memo(
               <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">{subtitle}</p>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-4 text-xs text-[#64748B] dark:text-[#94A3B8]">
-            {series.map((s) => (
-              <span key={s.dataKey} className="inline-flex items-center gap-1.5">
-                <span
-                  className="h-2 w-2 rounded-xs shrink-0"
-                  style={{ backgroundColor: s.color }}
-                  aria-hidden="true"
-                />
-                <span>{s.label}</span>
-              </span>
-            ))}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
+            {series.map((s) => {
+              const rawLatest = latestPoint?.[s.dataKey];
+              const latestNum =
+                typeof rawLatest === 'number' && Number.isFinite(rawLatest) ? rawLatest : null;
+              const formattedLatest =
+                latestNum !== null
+                  ? valueFormatter
+                    ? valueFormatter(latestNum, s.dataKey)
+                    : `${latestNum.toFixed(1)}${yAxisUnit}`
+                  : null;
+              return (
+                <span key={s.dataKey} className="inline-flex items-center gap-1.5">
+                  <span
+                    className="h-2 w-2 rounded-xs shrink-0"
+                    style={{ backgroundColor: s.color }}
+                    aria-hidden="true"
+                  />
+                  <span>{s.label}</span>
+                  {formattedLatest && (
+                    <span
+                      className="font-mono font-semibold tabular-nums text-[#0F172A] dark:text-[#F1F5F9]"
+                      data-testid={`chart-live-${s.dataKey}`}
+                    >
+                      {formattedLatest}
+                    </span>
+                  )}
+                </span>
+              );
+            })}
           </div>
         </div>
 
@@ -163,6 +184,7 @@ export const MonitoringChart: React.FC<MonitoringChartProps> = React.memo(
                           day: 'numeric',
                           hour: '2-digit',
                           minute: '2-digit',
+                          ...(hours <= 1 ? { second: '2-digit' } : {}),
                           hour12: false,
                         });
                   }}

@@ -21,6 +21,7 @@ export default function App() {
     loading,
     refreshing,
     error,
+    lastUpdated,
     reloadAll,
   } = useKomariData();
 
@@ -48,7 +49,8 @@ export default function App() {
     ? servers.find((s) => s.node.uuid === selectedServerUuid) ?? null
     : null;
 
-  const supportedRanges = publicSettings?.supported_time_ranges ?? [1, 6, 24, 168, 720];
+  const baseRanges = publicSettings?.supported_time_ranges ?? [1, 6, 24, 168, 720];
+  const supportedRanges = baseRanges.includes(0) ? baseRanges : ([0, ...baseRanges] as const);
   const tagline = publicSettings?.theme_settings?.brandTagline ?? 'Infrastructure at a Glance.';
   const defaultViewMode = publicSettings?.theme_settings?.defaultServerView ?? 'table';
   const isAdmin = canViewExpenseSummary(me);
@@ -98,7 +100,8 @@ export default function App() {
                   showPrivateIp={showPrivateIp}
                   showPrice
                   showTags
-                  supportedRanges={supportedRanges}
+                  lastUpdated={lastUpdated}
+                  supportedRanges={[...supportedRanges]}
                   onBack={handleBackToOverview}
                 />
               ) : (
@@ -112,7 +115,8 @@ export default function App() {
                   theme={theme}
                   isAdmin={isAdmin}
                   showPrivateIp={showPrivateIp}
-                  supportedRanges={supportedRanges}
+                  lastUpdated={lastUpdated}
+                  supportedRanges={[...supportedRanges]}
                   defaultViewMode={defaultViewMode}
                   onSelectServer={handleSelectServer}
                 />

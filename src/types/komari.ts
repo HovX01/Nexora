@@ -7,7 +7,7 @@ export type NavSection =
   | 'notifications'
   | 'settings';
 
-export type TimeRangeHours = 1 | 6 | 24 | 168 | 720;
+export type TimeRangeHours = 0 | 1 | 6 | 24 | 168 | 720;
 
 export type ThemeMode = 'dark' | 'light';
 

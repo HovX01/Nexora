@@ -26,6 +26,7 @@ import {
   formatRelativeHeartbeat,
   formatSpeed,
   formatUptime,
+  mergeHistoryWithLiveSamples,
 } from '../utils/telemetry';
 import { MonitoringChart } from '../components/charts/MonitoringChart';
 import { TimeRangeSelector } from '../components/charts/TimeRangeSelector';
@@ -41,6 +42,7 @@ interface ServerDetailsPageProps {
   showPrivateIp: boolean;
   showPrice: boolean;
   showTags: boolean;
+  lastUpdated: string | null;
   supportedRanges: TimeRangeHours[];
   onBack: () => void;
 }
@@ -51,67 +53,146 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
   showPrivateIp,
   showPrice,
   showTags,
+  lastUpdated,
   supportedRanges,
   onBack,
 }) => {
   const { node, online, live, parsedTags } = server;
   const [rangeHours, setRangeHours] = useState<TimeRangeHours>(24);
   const [records, setRecords] = useState<LoadHistoryRecord[]>([]);
+  const [liveSamples, setLiveSamples] = useState<LoadHistoryRecord[]>([]);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(true);
   const [historyError, setHistoryError] = useState<string | null>(null);
 
   const priceInfo = formatNodePriceDisplay(node.price, node.currency, node.billing_cycle);
   const expInfo = formatExpirationInfo(node.expired_at, node.auto_renewal);
 
+  // Reset rolling live samples when navigating to a different server
+  useEffect(() => {
+    setLiveSamples([]);
+  }, [node.uuid]);
+
+  // Append each real-time tick for this node so detail charts update live
+  useEffect(() => {
+    if (!online || !live) return;
+    const sampleTime =
+      lastUpdated && !Number.isNaN(Date.parse(lastUpdated))
+        ? lastUpdated
+        : live.updated_at || new Date().toISOString();
+    const sample: LoadHistoryRecord = {
+      time: sampleTime,
+      cpu: Number(server.cpuPercent.toFixed(1)),
+      ram: Math.round(live.ram.used),
+      ram_total: Math.round(live.ram.total || node.mem_total),
+      ram_percent: Number(server.memPercent.toFixed(1)),
+      swap: Math.round(live.swap.used),
+      disk: Math.round(live.disk.used),
+      disk_total: Math.round(live.disk.total || node.disk_total),
+      disk_percent: Number(server.diskPercent.toFixed(1)),
+      load: Number(server.load1.toFixed(2)),
+      net_in: Math.round(server.netDown),
+      net_out: Math.round(server.netUp),
+      connections: live.connections.tcp,
+    };
+    setLiveSamples((prev) => {
+      const last = prev[prev.length - 1];
+      if (last && last.time === sample.time) {
+        return [...prev.slice(0, -1), sample];
+      }
+      return [...prev.slice(-59), sample];
+    });
+  }, [
+    lastUpdated,
+    online,
+    live,
+    node.mem_total,
+    node.disk_total,
+    server.cpuPercent,
+    server.memPercent,
+    server.diskPercent,
+    server.load1,
+    server.netUp,
+    server.netDown,
+  ]);
+
   const fetchHistory = useCallback(
-    async (hours: TimeRangeHours) => {
-      setLoadingHistory(true);
-      setHistoryError(null);
+    async (hours: TimeRangeHours, silent = false) => {
+      if (hours <= 0) {
+        setLoadingHistory(false);
+        setHistoryError(null);
+        return;
+      }
+
+      if (!silent) {
+        setLoadingHistory(true);
+        setHistoryError(null);
+      }
       try {
         const res = await komariApi.getLoadHistory(node.uuid, hours, {
           memTotal: node.mem_total,
           diskTotal: node.disk_total,
         });
         setRecords(res);
+        setHistoryError(null);
       } catch (err) {
-        setHistoryError(
-          err instanceof Error ? err.message : 'Unable to fetch server historical records.'
-        );
+        if (!silent) {
+          setHistoryError(
+            err instanceof Error ? err.message : 'Unable to fetch server historical records.'
+          );
+        }
       } finally {
-        setLoadingHistory(false);
+        if (!silent) {
+          setLoadingHistory(false);
+        }
       }
     },
     [node.uuid, node.mem_total, node.disk_total]
   );
 
   useEffect(() => {
-    void fetchHistory(rangeHours);
+    void fetchHistory(rangeHours, false);
   }, [rangeHours, fetchHistory]);
 
+  useEffect(() => {
+    if (rangeHours <= 0) return;
+    const refreshMs = rangeHours <= 1 ? 60 * 1000 : 180 * 1000;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void fetchHistory(rangeHours, true);
+      }
+    }, refreshMs);
+    return () => window.clearInterval(timer);
+  }, [rangeHours, fetchHistory]);
+
+  const effectiveRecords = useMemo(
+    () => mergeHistoryWithLiveSamples(records, liveSamples, rangeHours),
+    [records, liveSamples, rangeHours]
+  );
+
   const cpuData = useMemo(
-    () => records.map((r) => ({ time: r.time, cpu: r.cpu })),
-    [records]
+    () => effectiveRecords.map((r) => ({ time: r.time, cpu: r.cpu })),
+    [effectiveRecords]
   );
   const memData = useMemo(
-    () => records.map((r) => ({ time: r.time, ram: r.ram_percent })),
-    [records]
+    () => effectiveRecords.map((r) => ({ time: r.time, ram: r.ram_percent })),
+    [effectiveRecords]
   );
   const netData = useMemo(
     () =>
-      records.map((r) => ({
+      effectiveRecords.map((r) => ({
         time: r.time,
         upload: Number((r.net_out / (1024 * 1024)).toFixed(2)),
         download: Number((r.net_in / (1024 * 1024)).toFixed(2)),
       })),
-    [records]
+    [effectiveRecords]
   );
   const diskData = useMemo(
-    () => records.map((r) => ({ time: r.time, disk: r.disk_percent })),
-    [records]
+    () => effectiveRecords.map((r) => ({ time: r.time, disk: r.disk_percent })),
+    [effectiveRecords]
   );
   const loadData = useMemo(
-    () => records.map((r) => ({ time: r.time, load: r.load })),
-    [records]
+    () => effectiveRecords.map((r) => ({ time: r.time, load: r.load })),
+    [effectiveRecords]
   );
 
   const primaryColor = theme === 'dark' ? '#6366F1' : '#4F46E5';

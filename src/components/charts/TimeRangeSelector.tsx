@@ -10,6 +10,7 @@ interface TimeRangeSelectorProps {
 }
 
 const LABELS: Record<TimeRangeHours, string> = {
+  0: 'Live',
   1: '1h',
   6: '6h',
   24: '24h',
@@ -18,6 +19,7 @@ const LABELS: Record<TimeRangeHours, string> = {
 };
 
 const FULL_LABELS: Record<TimeRangeHours, string> = {
+  0: 'Real-time live stream',
   1: 'Last hour',
   6: 'Last 6 hours',
   24: 'Last 24 hours',
@@ -27,7 +29,7 @@ const FULL_LABELS: Record<TimeRangeHours, string> = {
 
 export const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({
   value,
-  supportedRanges = [1, 6, 24, 168, 720],
+  supportedRanges = [0, 1, 6, 24, 168, 720],
   onChange,
   className,
 }) => (

@@ -21,6 +21,7 @@ import {
   formatShortCpuName,
   formatSpeed,
   formatUptime,
+  mergeHistoryWithLiveSamples,
   mergeNodesWithLive,
   parseNodeTags,
 } from './telemetry';
@@ -381,4 +382,49 @@ test('normalizeLoadHistoryRecord and aggregateFleetLoadHistory handle stock Koma
   assert.equal(fleet[0].ram_percent, 66.7); // (8+24)/(16+32) = 32/48
   assert.equal(fleet[0].net_in, 30 * 1024 * 1024); // summed across nodes
   assert.equal(fleet[0].net_out, 10 * 1024 * 1024);
+});
+
+test('mergeHistoryWithLiveSamples updates trailing bucket live and streams in Live mode', () => {
+  const baseRec = {
+    ram: 8 * GB,
+    ram_total: 16 * GB,
+    ram_percent: 50,
+    swap: 0,
+    disk: 50 * GB,
+    disk_total: 100 * GB,
+    disk_percent: 50,
+    load: 1.2,
+    net_in: 10 * 1024 * 1024,
+    net_out: 5 * 1024 * 1024,
+    connections: 10,
+  };
+
+  const history = [
+    { ...baseRec, time: '2026-12-08T10:00:00.000Z', cpu: 30 },
+    { ...baseRec, time: '2026-12-08T10:15:00.000Z', cpu: 35 },
+  ];
+  const liveSameBucket = [
+    { ...baseRec, time: '2026-12-08T10:16:03.000Z', cpu: 48.5, net_out: 22 * 1024 * 1024 },
+  ];
+  const liveNextBucket = [
+    ...liveSameBucket,
+    { ...baseRec, time: '2026-12-08T10:31:00.000Z', cpu: 62.0, net_out: 35 * 1024 * 1024 },
+  ];
+
+  // Same 15-minute bucket on 24h view updates trailing point in place
+  const updatedTrailing = mergeHistoryWithLiveSamples(history, liveSameBucket, 24);
+  assert.equal(updatedTrailing.length, 2);
+  assert.equal(updatedTrailing[1].cpu, 48.5);
+  assert.equal(updatedTrailing[1].net_out, 22 * 1024 * 1024);
+
+  // Advancing into next bucket appends a new point cleanly
+  const rolledForward = mergeHistoryWithLiveSamples(history, liveNextBucket, 24);
+  assert.equal(rolledForward.length, 3);
+  assert.equal(rolledForward[2].cpu, 62.0);
+
+  // Live mode (hours === 0) returns the raw live stream directly
+  const liveStream = mergeHistoryWithLiveSamples(history, liveNextBucket, 0);
+  assert.equal(liveStream.length, 2);
+  assert.equal(liveStream[0].cpu, 48.5);
+  assert.equal(liveStream[1].cpu, 62.0);
 });

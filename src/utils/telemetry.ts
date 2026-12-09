@@ -774,10 +774,86 @@ export function deriveTelemetryAlerts(
 export function formatChartTimestamp(isoTime: string, hours: number): string {
   const d = new Date(isoTime);
   if (Number.isNaN(d.getTime())) return '';
+  if (hours <= 0) {
+    return d.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+  }
   if (hours <= 24) {
     return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
   }
   return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+export function getHistoryBucketMs(hours: number): number {
+  if (hours <= 0) return 3 * 1000;
+  if (hours <= 1) return 60 * 1000;
+  if (hours <= 6) return 5 * 60 * 1000;
+  if (hours <= 24) return 15 * 60 * 1000;
+  if (hours <= 168) return 2 * 60 * 60 * 1000;
+  return 6 * 60 * 60 * 1000;
+}
+
+/**
+ * Merges historical `/api/records/load` buckets with incoming real-time live telemetry
+ * samples so charts update live on every WebSocket / polling tick without distorting
+ * historical X-axis spacing.
+ *
+ * - When `hours === 0` (Live mode), returns the raw real-time sample stream.
+ * - When historical records exist, updates the trailing bucket in place with each live
+ *   tick and appends new buckets as time advances past the current bucket boundary.
+ * - When historical records are empty, falls back to the raw live sample buffer.
+ */
+export function mergeHistoryWithLiveSamples(
+  history: LoadHistoryRecord[],
+  liveSamples: LoadHistoryRecord[],
+  hours: number
+): LoadHistoryRecord[] {
+  if (hours <= 0) {
+    return liveSamples;
+  }
+  if (history.length === 0) {
+    return liveSamples;
+  }
+  if (liveSamples.length === 0) {
+    return history;
+  }
+
+  const bucketMs = getHistoryBucketMs(hours);
+  const merged = [...history];
+
+  for (const sample of liveSamples) {
+    const sampleTs = Date.parse(sample.time);
+    if (Number.isNaN(sampleTs)) continue;
+
+    const sampleBucket = Math.floor(sampleTs / bucketMs);
+    const last = merged[merged.length - 1];
+    const lastTs = last ? Date.parse(last.time) : Number.NaN;
+
+    if (!Number.isNaN(lastTs)) {
+      const lastBucket = Math.floor(lastTs / bucketMs);
+      if (sampleBucket < lastBucket) {
+        // Ignore stale live samples older than the latest historical bucket
+        continue;
+      }
+      if (sampleBucket === lastBucket) {
+        // Update the trailing point in place with the latest real-time telemetry
+        merged[merged.length - 1] = sample;
+        continue;
+      }
+    }
+
+    // Time advanced into a new bucket — append and keep window bounded
+    merged.push(sample);
+    if (merged.length > history.length + 24) {
+      merged.shift();
+    }
+  }
+
+  return merged;
 }
 
 /**
@@ -793,16 +869,7 @@ export function aggregateFleetLoadHistory(
   if (nonEmpty.length === 0) return [];
 
   // Choose bucket granularity matching the requested time window (~48-96 points)
-  const bucketMs =
-    hours <= 1
-      ? 60 * 1000
-      : hours <= 6
-        ? 5 * 60 * 1000
-        : hours <= 24
-          ? 15 * 60 * 1000
-          : hours <= 168
-            ? 2 * 60 * 60 * 1000
-            : 6 * 60 * 60 * 1000;
+  const bucketMs = getHistoryBucketMs(hours);
 
   interface BucketAcc {
     ts: number;

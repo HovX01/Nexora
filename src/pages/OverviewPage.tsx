@@ -24,6 +24,7 @@ import {
   formatBytes,
   formatPercent,
   formatSpeed,
+  mergeHistoryWithLiveSamples,
 } from '../utils/telemetry';
 import { MonitoringChart } from '../components/charts/MonitoringChart';
 import { TimeRangeSelector } from '../components/charts/TimeRangeSelector';
@@ -42,6 +43,7 @@ interface OverviewPageProps {
   theme: ThemeMode;
   isAdmin: boolean;
   showPrivateIp: boolean;
+  lastUpdated: string | null;
   supportedRanges: TimeRangeHours[];
   defaultViewMode: ServerViewMode;
   onSelectServer: (uuid: string) => void;
@@ -57,13 +59,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   theme,
   isAdmin,
   showPrivateIp,
+  lastUpdated,
   supportedRanges,
   defaultViewMode,
   onSelectServer,
 }) => {
   const [rangeHours, setRangeHours] = useState<TimeRangeHours>(24);
   const [history, setHistory] = useState<LoadHistoryRecord[]>([]);
-  const [liveFallback, setLiveFallback] = useState<LoadHistoryRecord[]>([]);
+  const [liveSamples, setLiveSamples] = useState<LoadHistoryRecord[]>([]);
   const [historyLoading, setHistoryLoading] = useState<boolean>(true);
   const [historyError, setHistoryError] = useState<string | null>(null);
 
@@ -79,11 +82,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     [servers.map((s) => s.node.uuid).join(',')]
   );
 
-  // Rolling live telemetry buffer ensures charts still show live trends even if historical DB is empty
+  // Record every incoming live telemetry tick so both Fleet charts update in real time
   useEffect(() => {
     if (fleetStats.onlineServers <= 0) return;
+    const sampleTime =
+      lastUpdated && !Number.isNaN(Date.parse(lastUpdated))
+        ? lastUpdated
+        : new Date().toISOString();
     const sample: LoadHistoryRecord = {
-      time: new Date().toISOString(),
+      time: sampleTime,
       cpu: Number(fleetStats.avgCpuPercent.toFixed(1)),
       ram: Math.round(fleetStats.totalMemUsed),
       ram_total: Math.round(fleetStats.totalMemCapacity),
@@ -97,8 +104,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       net_out: Math.round(fleetStats.totalNetUpSpeed),
       connections: 0,
     };
-    setLiveFallback((prev) => [...prev.slice(-39), sample]);
+    setLiveSamples((prev) => {
+      const last = prev[prev.length - 1];
+      if (last && last.time === sample.time) {
+        return [...prev.slice(0, -1), sample];
+      }
+      return [...prev.slice(-59), sample];
+    });
   }, [
+    lastUpdated,
     fleetStats.onlineServers,
     fleetStats.avgCpuPercent,
     fleetStats.memPercent,
@@ -113,14 +127,22 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   ]);
 
   const loadFleetHistory = React.useCallback(
-    async (hours: TimeRangeHours) => {
-      if (nodeSpecs.length === 0) {
-        setHistoryLoading(loading);
+    async (hours: TimeRangeHours, silent = false) => {
+      if (hours <= 0) {
+        setHistoryLoading(false);
+        setHistoryError(null);
         return;
       }
 
-      setHistoryLoading(true);
-      setHistoryError(null);
+      if (nodeSpecs.length === 0) {
+        if (!silent) setHistoryLoading(loading);
+        return;
+      }
+
+      if (!silent) {
+        setHistoryLoading(true);
+        setHistoryError(null);
+      }
       try {
         // Query stock Komari's real per-node `/api/records/load?uuid=<uuid>&hours=<hours>` endpoint
         const settled = await Promise.allSettled(
@@ -140,22 +162,42 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
         const aggregated = aggregateFleetLoadHistory(seriesList, hours);
         setHistory(aggregated);
+        setHistoryError(null);
       } catch (err) {
-        setHistoryError(
-          err instanceof Error ? err.message : 'Unable to load historical fleet metrics.'
-        );
+        if (!silent) {
+          setHistoryError(
+            err instanceof Error ? err.message : 'Unable to load historical fleet metrics.'
+          );
+        }
       } finally {
-        setHistoryLoading(false);
+        if (!silent) {
+          setHistoryLoading(false);
+        }
       }
     },
     [nodeSpecs, loading]
   );
 
   useEffect(() => {
-    void loadFleetHistory(rangeHours);
+    void loadFleetHistory(rangeHours, false);
   }, [rangeHours, loadFleetHistory]);
 
-  const effectiveHistory = history.length > 0 ? history : liveFallback;
+  // Periodically sync historical buckets in the background without flickering charts
+  useEffect(() => {
+    if (rangeHours <= 0 || nodeSpecs.length === 0) return;
+    const refreshMs = rangeHours <= 1 ? 60 * 1000 : 180 * 1000;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadFleetHistory(rangeHours, true);
+      }
+    }, refreshMs);
+    return () => window.clearInterval(timer);
+  }, [rangeHours, nodeSpecs.length, loadFleetHistory]);
+
+  const effectiveHistory = React.useMemo(
+    () => mergeHistoryWithLiveSamples(history, liveSamples, rangeHours),
+    [history, liveSamples, rangeHours]
+  );
 
   const resourceChartData = React.useMemo(
     () =>
