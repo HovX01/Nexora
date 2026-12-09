@@ -55,6 +55,8 @@ interface SeedNodeDefinition {
   baseNetDown: number;
   totalUpBase: number;
   totalDownBase: number;
+  traffic_limit: number; // bytes (0 = unlimited)
+  traffic_limit_type: 'sum' | 'max' | 'min' | 'up' | 'down';
   uptimeSeconds: number;
   baseConnections: number;
   baseLatencyMs: number;
@@ -99,6 +101,8 @@ const SEED_NODES: SeedNodeDefinition[] = [
     baseNetDown: 9.8 * 1024 * 1024,
     totalUpBase: 4.82 * TB,
     totalDownBase: 3.19 * TB,
+    traffic_limit: 10 * TB,
+    traffic_limit_type: 'sum',
     uptimeSeconds: 42 * 86400 + 14 * 3600 + 22 * 60,
     baseConnections: 482,
     baseLatencyMs: 11.4,
@@ -139,6 +143,8 @@ const SEED_NODES: SeedNodeDefinition[] = [
     baseNetDown: 18.6 * 1024 * 1024,
     totalUpBase: 8.14 * TB,
     totalDownBase: 6.45 * TB,
+    traffic_limit: 20 * TB,
+    traffic_limit_type: 'sum',
     uptimeSeconds: 68 * 86400 + 6 * 3600 + 51 * 60,
     baseConnections: 764,
     baseLatencyMs: 18.2,
@@ -179,6 +185,8 @@ const SEED_NODES: SeedNodeDefinition[] = [
     baseNetDown: 15.9 * 1024 * 1024,
     totalUpBase: 11.4 * TB,
     totalDownBase: 14.2 * TB,
+    traffic_limit: 0,
+    traffic_limit_type: 'sum',
     uptimeSeconds: 112 * 86400 + 19 * 3600 + 8 * 60,
     baseConnections: 1120,
     baseLatencyMs: 36.5,
@@ -219,6 +227,8 @@ const SEED_NODES: SeedNodeDefinition[] = [
     baseNetDown: 12.3 * 1024 * 1024,
     totalUpBase: 16.9 * TB,
     totalDownBase: 5.3 * TB,
+    traffic_limit: 20 * TB,
+    traffic_limit_type: 'up',
     uptimeSeconds: 29 * 86400 + 9 * 3600 + 40 * 60,
     baseConnections: 940,
     baseLatencyMs: 24.8,
@@ -259,6 +269,8 @@ const SEED_NODES: SeedNodeDefinition[] = [
     baseNetDown: 6.1 * 1024 * 1024,
     totalUpBase: 3.41 * TB,
     totalDownBase: 2.18 * TB,
+    traffic_limit: 10 * TB,
+    traffic_limit_type: 'sum',
     uptimeSeconds: 54 * 86400 + 3 * 3600 + 12 * 60,
     baseConnections: 318,
     baseLatencyMs: 14.1,
@@ -299,6 +311,8 @@ const SEED_NODES: SeedNodeDefinition[] = [
     baseNetDown: 19.2 * 1024 * 1024,
     totalUpBase: 2.65 * TB,
     totalDownBase: 7.92 * TB,
+    traffic_limit: 12 * TB,
+    traffic_limit_type: 'sum',
     uptimeSeconds: 18 * 86400 + 21 * 3600 + 5 * 60,
     baseConnections: 245,
     baseLatencyMs: 21.6,
@@ -339,6 +353,8 @@ const SEED_NODES: SeedNodeDefinition[] = [
     baseNetDown: 8.4 * 1024 * 1024,
     totalUpBase: 2.12 * TB,
     totalDownBase: 4.88 * TB,
+    traffic_limit: 15 * TB,
+    traffic_limit_type: 'sum',
     uptimeSeconds: 87 * 86400 + 11 * 3600 + 34 * 60,
     baseConnections: 396,
     baseLatencyMs: 13.7,
@@ -379,6 +395,8 @@ const SEED_NODES: SeedNodeDefinition[] = [
     baseNetDown: 0,
     totalUpBase: 1.15 * TB,
     totalDownBase: 0.94 * TB,
+    traffic_limit: 5 * TB,
+    traffic_limit_type: 'sum',
     uptimeSeconds: 0,
     baseConnections: 0,
     baseLatencyMs: -1,
@@ -635,6 +653,8 @@ async function startServer() {
             ? new Date(nowMs + n.expired_in_days * DAY_MS).toISOString()
             : null,
         auto_renewal: n.auto_renewal,
+        traffic_limit: n.traffic_limit,
+        traffic_limit_type: n.traffic_limit_type,
         interfaces: [
           {
             name: 'eth0',

@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   ChevronRight,
   Globe,
@@ -19,6 +20,7 @@ import {
   formatRelativeHeartbeat,
   formatShortCpuName,
   formatSpeed,
+  formatTrafficLimitTypeLabel,
   formatUptime,
   getResourceSeverity,
 } from '../../utils/telemetry';
@@ -192,6 +194,73 @@ export const ServerCard: React.FC<ServerCardProps> = React.memo(
                 </span>
               </div>
               <PrecisionDiskMeter value={item.diskPercent} active={online} />
+            </div>
+
+            {/* Bandwidth Total & Quota Usage */}
+            <div
+              className="space-y-1.5"
+              title={
+                item.traffic.hasLimit
+                  ? `Bandwidth (${formatTrafficLimitTypeLabel(item.traffic.limitType)}): ${formatBytes(item.traffic.usedBytes, 2)} / ${formatBytes(item.traffic.limitBytes, 1)} · ↑ ${formatBytes(item.totalUp, 2)} · ↓ ${formatBytes(item.totalDown, 2)}`
+                  : `Total transferred: ↑ ${formatBytes(item.totalUp, 2)} · ↓ ${formatBytes(item.totalDown, 2)} (Unlimited)`
+              }
+            >
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#64748B] dark:text-[#94A3B8]">
+                  <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 opacity-75" aria-hidden="true" />
+                  <span>Bandwidth</span>
+                </span>
+                {item.traffic.hasLimit ? (
+                  <span className="flex items-baseline gap-2 font-mono tabular-nums">
+                    <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                      {formatBytes(item.traffic.usedBytes, 1)} / {formatBytes(item.traffic.limitBytes, 0)}
+                    </span>
+                    <span
+                      className={cn(
+                        'font-semibold',
+                        (item.traffic.percent ?? 0) >= 90
+                          ? 'text-[#DC2626] dark:text-[#EF4444]'
+                          : (item.traffic.percent ?? 0) >= 75
+                            ? 'text-[#D97706] dark:text-[#F59E0B]'
+                            : 'text-[#0F172A] dark:text-[#F1F5F9]'
+                      )}
+                    >
+                      {formatPercent(item.traffic.percent ?? 0)}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="flex items-baseline gap-2 font-mono tabular-nums">
+                    <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                      ↑{formatBytes(item.totalUp, 1)} · ↓{formatBytes(item.totalDown, 1)}
+                    </span>
+                    <span className="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                      {formatBytes(item.traffic.combinedTotal, 1)}
+                    </span>
+                  </span>
+                )}
+              </div>
+              {item.traffic.hasLimit && (
+                <div
+                  role="progressbar"
+                  aria-label="Bandwidth quota usage"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(item.traffic.percent ?? 0)}
+                  className="h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#1E293B]"
+                >
+                  <div
+                    className={cn(
+                      'h-full rounded-full transition-all duration-300',
+                      (item.traffic.percent ?? 0) >= 90
+                        ? 'bg-[#DC2626] dark:bg-[#EF4444]'
+                        : (item.traffic.percent ?? 0) >= 75
+                          ? 'bg-[#D97706] dark:bg-[#F59E0B]'
+                          : 'bg-[#4F46E5] dark:bg-[#6366F1]'
+                    )}
+                    style={{ width: `${Math.min(100, item.traffic.percent ?? 0)}%` }}
+                  />
+                </div>
+              )}
             </div>
           </div>
         </div>

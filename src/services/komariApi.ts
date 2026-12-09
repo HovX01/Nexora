@@ -73,9 +73,18 @@ export function parseKomariLivePayload(raw: unknown): KomariLiveResponse | null 
   if (rawMap) {
     for (const [uuid, metrics] of Object.entries(rawMap)) {
       if (metrics && typeof metrics === 'object') {
+        const rawNet = (metrics.network ?? {}) as Record<string, unknown>;
+        const totalUp = Number(rawNet.totalUp ?? rawNet.total_up ?? 0) || 0;
+        const totalDown = Number(rawNet.totalDown ?? rawNet.total_down ?? 0) || 0;
         data[uuid] = {
           ...metrics,
           uuid: metrics.uuid || uuid,
+          network: {
+            up: Number(rawNet.up ?? 0) || 0,
+            down: Number(rawNet.down ?? 0) || 0,
+            totalUp,
+            totalDown,
+          },
         };
       }
     }

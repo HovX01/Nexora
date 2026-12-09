@@ -6,6 +6,7 @@ import {
   computeFleetExpenseSummary,
   computeFleetStats,
   computeMonthlyNormalizedPrice,
+  computeNodeTrafficUsage,
   computeYearlyNormalizedPrice,
   deriveTelemetryAlerts,
   extractUniqueGroups,
@@ -427,4 +428,47 @@ test('mergeHistoryWithLiveSamples updates trailing bucket live and streams in Li
   assert.equal(liveStream.length, 2);
   assert.equal(liveStream[0].cpu, 48.5);
   assert.equal(liveStream[1].cpu, 62.0);
+});
+
+test('computeNodeTrafficUsage handles all Komari traffic_limit_type rules and unlimited plans', () => {
+  const TB = 1024 * GB;
+  const sumUsage = computeNodeTrafficUsage(4 * TB, 3 * TB, 10 * TB, 'sum');
+  assert.equal(sumUsage.hasLimit, true);
+  assert.equal(sumUsage.usedBytes, 7 * TB);
+  assert.equal(sumUsage.percent, 70);
+
+  const upUsage = computeNodeTrafficUsage(4 * TB, 3 * TB, 10 * TB, 'up');
+  assert.equal(upUsage.usedBytes, 4 * TB);
+  assert.equal(upUsage.percent, 40);
+
+  const downUsage = computeNodeTrafficUsage(4 * TB, 3 * TB, 10 * TB, 'down');
+  assert.equal(downUsage.usedBytes, 3 * TB);
+  assert.equal(downUsage.percent, 30);
+
+  const maxUsage = computeNodeTrafficUsage(4 * TB, 6 * TB, 10 * TB, 'max');
+  assert.equal(maxUsage.usedBytes, 6 * TB);
+  assert.equal(maxUsage.percent, 60);
+
+  const minUsage = computeNodeTrafficUsage(4 * TB, 6 * TB, 10 * TB, 'min');
+  assert.equal(minUsage.usedBytes, 4 * TB);
+  assert.equal(minUsage.percent, 40);
+
+  const unlimited = computeNodeTrafficUsage(4 * TB, 6 * TB, 0, 'sum');
+  assert.equal(unlimited.hasLimit, false);
+  assert.equal(unlimited.percent, null);
+  assert.equal(unlimited.combinedTotal, 10 * TB);
+
+  // Snake_case total_up / total_down payloads normalize cleanly
+  const snakeParsed = parseKomariLivePayload({
+    online: ['n1'],
+    data: {
+      n1: {
+        ...mockLive.n1,
+        network: { up: 100, down: 200, total_up: 5 * GB, total_down: 7 * GB },
+      },
+    },
+  });
+  assert.ok(snakeParsed);
+  assert.equal(snakeParsed.data.n1.network.totalUp, 5 * GB);
+  assert.equal(snakeParsed.data.n1.network.totalDown, 7 * GB);
 });

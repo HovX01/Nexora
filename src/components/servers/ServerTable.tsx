@@ -22,6 +22,7 @@ import {
   formatRelativeHeartbeat,
   formatShortCpuName,
   formatSpeed,
+  formatTrafficLimitTypeLabel,
   formatUptime,
   getResourceSeverity,
 } from '../../utils/telemetry';
@@ -103,30 +104,30 @@ export const ServerTable: React.FC<ServerTableProps> = React.memo(
 
     return (
       <div className="overflow-x-auto rounded-xl border border-[#E2E8F0] dark:border-[#263247] bg-[#FFFFFF] dark:bg-[#151E2D]">
-        <table className="w-full min-w-[1060px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[1120px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-[#E2E8F0] dark:border-[#263247] bg-[#F8FAFC] dark:bg-[#101725]/60">
-              <th scope="col" className="px-4 py-3 font-medium w-[27%]">
+              <th scope="col" className="px-4 py-3 font-medium w-[25%]">
                 {renderSortHeader('name', 'Server & Tags')}
               </th>
-              <th scope="col" className="px-3 py-3 w-[19%]">
+              <th scope="col" className="px-3 py-3 w-[18%]">
                 {renderSortHeader('cpu', 'CPU & Model')}
               </th>
-              <th scope="col" className="px-3 py-3 w-[12.5%]">
+              <th scope="col" className="px-3 py-3 w-[12%]">
                 {renderSortHeader('memory', 'Memory')}
               </th>
-              <th scope="col" className="px-3 py-3 w-[12.5%]">
+              <th scope="col" className="px-3 py-3 w-[12%]">
                 {renderSortHeader('disk', 'Disk')}
               </th>
-              <th scope="col" className="px-3 py-3 w-[11%]">
-                {renderSortHeader('network', 'Network')}
+              <th scope="col" className="px-3 py-3 w-[15%]">
+                {renderSortHeader('network', 'Network & Traffic')}
               </th>
               {showPrice && (
-                <th scope="col" className="px-3 py-3 text-right w-[10%]">
+                <th scope="col" className="px-3 py-3 text-right w-[9.5%]">
                   {renderSortHeader('price', 'Price', 'right')}
                 </th>
               )}
-              <th scope="col" className="px-4 py-3 text-right w-[8%]">
+              <th scope="col" className="px-4 py-3 text-right w-[8.5%]">
                 {renderSortHeader('uptime', 'Uptime', 'right')}
               </th>
             </tr>
@@ -295,29 +296,84 @@ export const ServerTable: React.FC<ServerTableProps> = React.memo(
                     </div>
                   </td>
 
-                  {/* Live Animated Network TX/RX + Ratio Bar */}
+                  {/* Live Animated Network TX/RX + Bandwidth Quota / Total Usage */}
                   <td className="px-3 py-3.5 align-middle font-mono text-xs tabular-nums text-[#0F172A] dark:text-[#F1F5F9] whitespace-nowrap">
-                    <div className="flex items-center gap-1">
-                      <ArrowUp
-                        className={cn(
-                          'h-3 w-3 shrink-0 text-[#4F46E5] dark:text-[#6366F1]',
-                          online && item.netUp > 0 && 'nx-tx-active'
-                        )}
-                        aria-hidden="true"
-                      />
-                      <AnimatedNumber value={item.netUp} format={(v) => formatSpeed(v)} />
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-1 text-[#64748B] dark:text-[#94A3B8]">
-                      <ArrowDown
-                        className={cn(
-                          'h-3 w-3 shrink-0 text-[#16A34A] dark:text-[#22C55E]',
-                          online && item.netDown > 0 && 'nx-rx-active'
-                        )}
-                        aria-hidden="true"
-                      />
-                      <AnimatedNumber value={item.netDown} format={(v) => formatSpeed(v)} />
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1">
+                        <ArrowUp
+                          className={cn(
+                            'h-3 w-3 shrink-0 text-[#4F46E5] dark:text-[#6366F1]',
+                            online && item.netUp > 0 && 'nx-tx-active'
+                          )}
+                          aria-hidden="true"
+                        />
+                        <AnimatedNumber value={item.netUp} format={(v) => formatSpeed(v)} />
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[#64748B] dark:text-[#94A3B8]">
+                        <ArrowDown
+                          className={cn(
+                            'h-3 w-3 shrink-0 text-[#16A34A] dark:text-[#22C55E]',
+                            online && item.netDown > 0 && 'nx-rx-active'
+                          )}
+                          aria-hidden="true"
+                        />
+                        <AnimatedNumber value={item.netDown} format={(v) => formatSpeed(v)} />
+                      </span>
                     </div>
                     <NetworkRatioBar up={item.netUp} down={item.netDown} active={online} />
+
+                    {item.traffic.hasLimit ? (
+                      <div
+                        className="mt-1.5 space-y-1"
+                        title={`Bandwidth (${formatTrafficLimitTypeLabel(item.traffic.limitType)}): ${formatBytes(item.traffic.usedBytes, 2)} / ${formatBytes(item.traffic.limitBytes, 1)} (${formatPercent(item.traffic.percent ?? 0)}) · ↑ ${formatBytes(item.totalUp, 2)} · ↓ ${formatBytes(item.totalDown, 2)}`}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[10px]">
+                          <span className="text-[#64748B] dark:text-[#94A3B8]">
+                            {formatBytes(item.traffic.usedBytes, 1)} / {formatBytes(item.traffic.limitBytes, 0)}
+                          </span>
+                          <span
+                            className={cn(
+                              'font-semibold',
+                              (item.traffic.percent ?? 0) >= 90
+                                ? 'text-[#DC2626] dark:text-[#EF4444]'
+                                : (item.traffic.percent ?? 0) >= 75
+                                  ? 'text-[#D97706] dark:text-[#F59E0B]'
+                                  : 'text-[#64748B] dark:text-[#94A3B8]'
+                            )}
+                          >
+                            {Math.round(item.traffic.percent ?? 0)}%
+                          </span>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-label="Bandwidth quota usage"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={Math.round(item.traffic.percent ?? 0)}
+                          className="h-1 w-full overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#1E293B]"
+                        >
+                          <div
+                            className={cn(
+                              'h-full rounded-full transition-all duration-300',
+                              (item.traffic.percent ?? 0) >= 90
+                                ? 'bg-[#DC2626] dark:bg-[#EF4444]'
+                                : (item.traffic.percent ?? 0) >= 75
+                                  ? 'bg-[#D97706] dark:bg-[#F59E0B]'
+                                  : 'bg-[#4F46E5] dark:bg-[#6366F1]'
+                            )}
+                            style={{ width: `${Math.min(100, item.traffic.percent ?? 0)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-[#64748B] dark:text-[#94A3B8]"
+                        title={`Total transferred: ↑ ${formatBytes(item.totalUp, 2)} · ↓ ${formatBytes(item.totalDown, 2)} (Unlimited quota)`}
+                      >
+                        <span>{formatBytes(item.traffic.combinedTotal, 1)} used</span>
+                        <span className="opacity-75">Unlimited</span>
+                      </div>
+                    )}
                   </td>
 
                   {/* Per-VPS Price & Renewal */}

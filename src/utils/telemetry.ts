@@ -5,11 +5,13 @@ import type {
   KomariMeResponse,
   KomariNode,
   LoadHistoryRecord,
+  NodeTrafficUsage,
   ServerOverviewItem,
   ServerSortField,
   ServerStatusFilter,
   SortDirection,
   TelemetryAlert,
+  TrafficLimitType,
 } from '../types/komari';
 
 /**
@@ -448,6 +450,70 @@ export function getResourceSeverity(
   return 'normal';
 }
 
+export function normalizeTrafficLimitType(raw?: string): TrafficLimitType {
+  const val = (raw ?? 'sum').trim().toLowerCase();
+  if (val === 'up' || val === 'down' || val === 'max' || val === 'min' || val === 'sum') {
+    return val;
+  }
+  return 'sum';
+}
+
+export function formatTrafficLimitTypeLabel(type: TrafficLimitType): string {
+  switch (type) {
+    case 'up':
+      return 'Upload only';
+    case 'down':
+      return 'Download only';
+    case 'max':
+      return 'Max(Up, Down)';
+    case 'min':
+      return 'Min(Up, Down)';
+    case 'sum':
+    default:
+      return 'Up + Down';
+  }
+}
+
+/**
+ * Computes per-VPS cumulative bandwidth usage and quota progress following
+ * stock Komari's `traffic_limit` (bytes) and `traffic_limit_type` rules.
+ */
+export function computeNodeTrafficUsage(
+  totalUp: number,
+  totalDown: number,
+  trafficLimit?: number,
+  trafficLimitType?: string
+): NodeTrafficUsage {
+  const safeUp = Number.isFinite(totalUp) && totalUp > 0 ? totalUp : 0;
+  const safeDown = Number.isFinite(totalDown) && totalDown > 0 ? totalDown : 0;
+  const combinedTotal = safeUp + safeDown;
+  const limitType = normalizeTrafficLimitType(trafficLimitType);
+
+  let usedBytes = combinedTotal;
+  if (limitType === 'up') usedBytes = safeUp;
+  else if (limitType === 'down') usedBytes = safeDown;
+  else if (limitType === 'max') usedBytes = Math.max(safeUp, safeDown);
+  else if (limitType === 'min') usedBytes = Math.min(safeUp, safeDown);
+
+  const rawLimit = Number(trafficLimit);
+  const limitBytes = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 0;
+  const hasLimit = limitBytes > 0;
+  const percent = hasLimit
+    ? Math.max(0, Math.min(100, (usedBytes / limitBytes) * 100))
+    : null;
+
+  return {
+    usedBytes,
+    limitBytes,
+    hasLimit,
+    percent,
+    limitType,
+    totalUp: safeUp,
+    totalDown: safeDown,
+    combinedTotal,
+  };
+}
+
 export function mergeNodesWithLive(
   nodes: KomariNode[],
   onlineIds: string[],
@@ -466,6 +532,14 @@ export function mergeNodesWithLive(
     const memPercent = online && live ? safePercent(live.ram.used, memTotal) : 0;
     const diskPercent = live ? safePercent(live.disk.used, diskTotal) : 0;
     const swapPercent = online && live ? safePercent(live.swap.used, swapTotal) : 0;
+    const totalUp = live ? live.network.totalUp : 0;
+    const totalDown = live ? live.network.totalDown : 0;
+    const traffic = computeNodeTrafficUsage(
+      totalUp,
+      totalDown,
+      node.traffic_limit,
+      node.traffic_limit_type
+    );
 
     return {
       node,
@@ -483,8 +557,9 @@ export function mergeNodesWithLive(
       load1: online && live ? live.load.load1 : 0,
       netUp: online && live ? live.network.up : 0,
       netDown: online && live ? live.network.down : 0,
-      totalUp: live ? live.network.totalUp : 0,
-      totalDown: live ? live.network.totalDown : 0,
+      totalUp,
+      totalDown,
+      traffic,
       uptime: online && live ? live.uptime : 0,
       lastHeartbeat: live?.updated_at ?? node.updated_at,
     };

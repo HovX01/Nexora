@@ -25,6 +25,7 @@ import {
   formatNodePriceDisplay,
   formatRelativeHeartbeat,
   formatSpeed,
+  formatTrafficLimitTypeLabel,
   formatUptime,
   mergeHistoryWithLiveSamples,
 } from '../utils/telemetry';
@@ -514,6 +515,29 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
               {formatBytes(server.totalDown, 2)}
             </div>
           </div>
+        </div>
+
+        <div className="mt-4 border-t border-[#E2E8F0] dark:border-[#263247] pt-4">
+          {server.traffic.hasLimit ? (
+            <ResourceProgress
+              label={`Monthly Bandwidth Quota (${formatTrafficLimitTypeLabel(server.traffic.limitType)})`}
+              value={server.traffic.percent ?? 0}
+              detail={`${formatBytes(server.traffic.usedBytes, 2)} / ${formatBytes(server.traffic.limitBytes, 1)}`}
+              active={online}
+            />
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-[#64748B] dark:text-[#94A3B8]">
+                Total Bandwidth Transferred
+              </span>
+              <span className="font-mono font-semibold tabular-nums text-[#0F172A] dark:text-[#F1F5F9]">
+                {formatBytes(server.traffic.combinedTotal, 2)}{' '}
+                <span className="font-normal text-[#64748B] dark:text-[#94A3B8]">
+                  · Unlimited quota
+                </span>
+              </span>
+            </div>
+          )}
         </div>
 
         {node.interfaces && node.interfaces.length > 0 && (

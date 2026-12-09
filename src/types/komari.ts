@@ -109,12 +109,28 @@ export interface KomariNode {
   currency?: string;
   expired_at?: string | null;
   auto_renewal?: boolean;
+  /** Original Komari monthly traffic quota fields (bytes & counting mode) */
+  traffic_limit?: number;
+  traffic_limit_type?: TrafficLimitType | string;
   ipv4?: string;
   ipv6?: string;
   remark?: string;
   interfaces?: NetworkInterfaceInfo[];
   created_at: string;
   updated_at: string;
+}
+
+export type TrafficLimitType = 'sum' | 'max' | 'min' | 'up' | 'down';
+
+export interface NodeTrafficUsage {
+  usedBytes: number;
+  limitBytes: number;
+  hasLimit: boolean;
+  percent: number | null;
+  limitType: TrafficLimitType;
+  totalUp: number;
+  totalDown: number;
+  combinedTotal: number;
 }
 
 export interface NetworkInterfaceInfo {
@@ -190,6 +206,7 @@ export interface ServerOverviewItem {
   netDown: number;
   totalUp: number;
   totalDown: number;
+  traffic: NodeTrafficUsage;
   uptime: number;
   lastHeartbeat: string;
 }
