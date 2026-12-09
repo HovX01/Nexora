@@ -15,6 +15,7 @@ import {
   getResourceSeverity,
 } from '../../utils/telemetry';
 import { AnimatedNumber } from '../ui/AnimatedNumber';
+import { CountryFlag } from '../ui/CountryFlag';
 import { NetSparkline, TickMeter } from '../ui/ResourceVisuals';
 
 interface ServerCardProps {
@@ -57,14 +58,9 @@ export const ServerCard: React.FC<ServerCardProps> = React.memo(
         className="group flex w-full flex-col justify-between rounded-xl border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] p-4 text-left transition-colors duration-150 hover:border-[#D4D2CC] dark:hover:border-[#3F3F46] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18181B]/25 dark:focus-visible:ring-[#F4F4F5]/25"
       >
         <div className="w-full">
-          {/* Header: Country Code + Server Name */}
+          {/* Header: Country Flag + Server Name */}
           <div className="flex items-center gap-2">
-            <span
-              title={node.region}
-              className="inline-flex h-5 min-w-6 items-center justify-center rounded bg-[#F1EFEA] dark:bg-[#232328] px-1.5 font-mono text-[10px] font-semibold tracking-wide text-[#52525B] dark:text-[#D4D4D8] shrink-0"
-            >
-              {countryCode}
-            </span>
+            <CountryFlag code={countryCode} title={node.region} size="md" />
             <span className="truncate text-[14px] font-semibold tracking-tight text-[#171717] dark:text-[#F4F4F5] group-hover:underline decoration-[#A1A1AA]/60 underline-offset-4">
               {node.name}
             </span>

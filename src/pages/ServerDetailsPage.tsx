@@ -19,6 +19,7 @@ import type {
 } from '../types/komari';
 import { cn } from '../utils/cn';
 import {
+  extractCountryCode,
   formatBillingCycleLabel,
   formatBytes,
   formatExpirationInfo,
@@ -33,6 +34,7 @@ import { MonitoringChart } from '../components/charts/MonitoringChart';
 import { TimeRangeSelector } from '../components/charts/TimeRangeSelector';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { Button } from '../components/ui/Button';
+import { CountryFlag } from '../components/ui/CountryFlag';
 import { ResourceProgress } from '../components/ui/ResourceProgress';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { TelemetryGauge } from '../components/ui/TelemetryGauge';
@@ -219,6 +221,11 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
           </Button>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
+              <CountryFlag
+                code={extractCountryCode(node.region, node.country_code)}
+                title={node.region}
+                size="lg"
+              />
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F4F4F5]">
                 {node.name}
               </h1>

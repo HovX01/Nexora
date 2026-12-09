@@ -21,6 +21,7 @@ import {
   getResourceSeverity,
 } from '../../utils/telemetry';
 import { AnimatedNumber } from '../ui/AnimatedNumber';
+import { CountryFlag } from '../ui/CountryFlag';
 import { NetworkRatioBar, TickMeter } from '../ui/ResourceVisuals';
 
 interface ServerTableProps {
@@ -148,12 +149,7 @@ export const ServerTable: React.FC<ServerTableProps> = React.memo(
                   <td className="px-4 py-3.5 align-middle">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span
-                          title={node.region}
-                          className="inline-flex h-5 min-w-6 items-center justify-center rounded bg-[#F1EFEA] dark:bg-[#232328] px-1.5 font-mono text-[10px] font-semibold tracking-wide text-[#52525B] dark:text-[#D4D4D8] shrink-0"
-                        >
-                          {countryCode}
-                        </span>
+                        <CountryFlag code={countryCode} title={node.region} size="md" />
                         <button
                           type="button"
                           onClick={(e) => {
@@ -180,7 +176,7 @@ export const ServerTable: React.FC<ServerTableProps> = React.memo(
                         />
                       </div>
 
-                      <div className="mt-1 flex items-center gap-1.5 pl-8 text-[11px] text-[#71717A] dark:text-[#A1A1AA] min-w-0 whitespace-nowrap">
+                      <div className="mt-1 flex items-center gap-1.5 pl-[29px] text-[11px] text-[#71717A] dark:text-[#A1A1AA] min-w-0 whitespace-nowrap">
                         <span className="truncate" title={node.os}>
                           {shortOs}
                         </span>

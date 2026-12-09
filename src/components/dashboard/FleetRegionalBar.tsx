@@ -8,6 +8,7 @@ import type {
 import { cn } from '../../utils/cn';
 import { formatPercent, formatSpeed } from '../../utils/telemetry';
 import { AnimatedNumber } from '../ui/AnimatedNumber';
+import { CountryFlag } from '../ui/CountryFlag';
 import { NetSparkline } from '../ui/ResourceVisuals';
 
 interface FleetRegionalBarProps {
@@ -332,8 +333,9 @@ export const FleetRegionalBar: React.FC<FleetRegionalBarProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectRegion('all')}
-                className="inline-flex max-w-[120px] items-center gap-1 rounded-full border border-[#18181B]/20 dark:border-[#F4F4F5]/20 bg-[#FFFFFF] dark:bg-[#151518] px-2.5 py-1 text-xs font-medium text-[#171717] dark:text-[#F4F4F5] hover:bg-[#F1EFEA] dark:hover:bg-[#1D1D22] transition-colors cursor-pointer"
+                className="inline-flex max-w-[140px] items-center gap-1.5 rounded-full border border-[#18181B]/20 dark:border-[#F4F4F5]/20 bg-[#FFFFFF] dark:bg-[#151518] px-2.5 py-1 text-xs font-medium text-[#171717] dark:text-[#F4F4F5] hover:bg-[#F1EFEA] dark:hover:bg-[#1D1D22] transition-colors cursor-pointer"
               >
+                <CountryFlag code={activeRegionObj.code} title={activeRegionObj.name} size="sm" />
                 <span className="truncate">{activeRegionObj.name}</span>
                 <X className="h-3 w-3 shrink-0 text-[#71717A]" aria-hidden="true" />
               </button>
@@ -448,9 +450,7 @@ export const FleetRegionalBar: React.FC<FleetRegionalBarProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="inline-flex h-5 min-w-6 items-center justify-center rounded bg-[#ECEAE4] dark:bg-[#232328] px-1 font-mono text-[10px] font-semibold tracking-wide text-[#52525B] dark:text-[#D4D4D8] shrink-0">
-                        {region.code}
-                      </span>
+                      <CountryFlag code={region.code} title={region.name} size="md" />
                       <span className="truncate text-[13px] font-medium text-[#171717] dark:text-[#F4F4F5]">
                         {region.name}
                       </span>
@@ -460,7 +460,7 @@ export const FleetRegionalBar: React.FC<FleetRegionalBarProps> = ({
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-3.5 gap-y-0.5 pl-8 font-mono text-[11px] tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
+                  <div className="flex flex-wrap items-center gap-x-3.5 gap-y-0.5 pl-[29px] font-mono text-[11px] tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
                     <span className="inline-flex items-center gap-1 whitespace-nowrap">
                       <span className="text-[#EA580C] dark:text-[#F97316]" aria-hidden="true">↑</span>
                       <span>{formatSpeed(region.netUp)}</span>
