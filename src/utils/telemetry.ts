@@ -436,29 +436,44 @@ export function filterAndSortServers(
     return true;
   });
 
+  if (options.sortBy === 'default') {
+    return [...filtered];
+  }
+
   const multiplier = options.sortDir === 'asc' ? 1 : -1;
 
   return [...filtered].sort((a, b) => {
+    let diff = 0;
     switch (options.sortBy) {
       case 'name':
-        return a.node.name.localeCompare(b.node.name) * multiplier;
+        diff = a.node.name.localeCompare(b.node.name);
+        break;
       case 'cpu':
-        return (a.cpuPercent - b.cpuPercent) * multiplier;
+        diff = a.cpuPercent - b.cpuPercent;
+        break;
       case 'memory':
-        return (a.memPercent - b.memPercent) * multiplier;
+        diff = a.memPercent - b.memPercent;
+        break;
       case 'disk':
-        return (a.diskPercent - b.diskPercent) * multiplier;
+        diff = a.diskPercent - b.diskPercent;
+        break;
       case 'network':
-        return (a.netUp + a.netDown - (b.netUp + b.netDown)) * multiplier;
+        diff = a.netUp + a.netDown - (b.netUp + b.netDown);
+        break;
       case 'load':
-        return (a.load1 - b.load1) * multiplier;
+        diff = a.load1 - b.load1;
+        break;
       case 'uptime':
-        return (a.uptime - b.uptime) * multiplier;
+        diff = a.uptime - b.uptime;
+        break;
       case 'price':
-        return (a.monthlyNormalizedPrice - b.monthlyNormalizedPrice) * multiplier;
+        diff = a.monthlyNormalizedPrice - b.monthlyNormalizedPrice;
+        break;
       default:
-        return 0;
+        diff = 0;
     }
+    if (diff !== 0) return diff * multiplier;
+    return a.node.name.localeCompare(b.node.name);
   });
 }
 

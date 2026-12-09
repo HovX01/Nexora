@@ -52,8 +52,8 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
   const [statusFilter, setStatusFilter] = useState<ServerStatusFilter>('all');
   const [groupFilter, setGroupFilter] = useState<string>(initialGroup);
   const [tagFilter, setTagFilter] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<ServerSortField>('cpu');
-  const [sortDir, setSortDir] = useState<SortDirection>('desc');
+  const [sortBy, setSortBy] = useState<ServerSortField>('default');
+  const [sortDir, setSortDir] = useState<SortDirection>('asc');
   const [viewMode, setViewMode] = useState<ServerViewMode>(defaultViewMode);
   const [page, setPage] = useState(1);
 
@@ -200,7 +200,7 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
               value={sortBy}
               onValueChange={(v) => {
                 setSortBy(v as ServerSortField);
-                setSortDir(v === 'name' ? 'asc' : 'desc');
+                setSortDir(v === 'name' || v === 'default' ? 'asc' : 'desc');
                 setPage(1);
               }}
             >
@@ -208,14 +208,15 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="default">Sort: Fixed</SelectItem>
+                <SelectItem value="name">Sort: Name</SelectItem>
+                <SelectItem value="price">Sort: Price</SelectItem>
                 <SelectItem value="cpu">Sort: CPU</SelectItem>
                 <SelectItem value="memory">Sort: Memory</SelectItem>
                 <SelectItem value="disk">Sort: Disk</SelectItem>
                 <SelectItem value="network">Sort: Network</SelectItem>
-                <SelectItem value="price">Sort: Price</SelectItem>
                 <SelectItem value="load">Sort: Load</SelectItem>
                 <SelectItem value="uptime">Sort: Uptime</SelectItem>
-                <SelectItem value="name">Sort: Name</SelectItem>
               </SelectContent>
             </Select>
           </div>

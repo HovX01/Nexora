@@ -16,6 +16,7 @@ export type ServerViewMode = 'table' | 'cards';
 export type ServerStatusFilter = 'all' | 'online' | 'offline';
 
 export type ServerSortField =
+  | 'default'
   | 'name'
   | 'cpu'
   | 'memory'

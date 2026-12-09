@@ -226,6 +226,19 @@ test('mergeNodesWithLive, computeFleetStats, filtering by tag, and price sorting
   assert.equal(byTag.length, 1);
   assert.equal(byTag[0].node.uuid, 'n1');
 
+  const fixedOrder = filterAndSortServers(servers, {
+    search: '',
+    status: 'all',
+    group: 'all',
+    tag: 'all',
+    sortBy: 'default',
+    sortDir: 'asc',
+  });
+  assert.deepEqual(
+    fixedOrder.map((s) => s.node.uuid),
+    ['n1', 'n2', 'n3']
+  );
+
   const byPriceDesc = filterAndSortServers(servers, {
     search: '',
     status: 'all',
