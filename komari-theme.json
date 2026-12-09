@@ -49,45 +49,6 @@
         }
       },
       {
-        "key": "showNodePrice",
-        "name": {
-          "en": "Display Node Price & Renewal Info",
-          "zh-CN": "显示节点价格与到期信息"
-        },
-        "type": "switch",
-        "default": true,
-        "help": {
-          "en": "Show Komari per-node price, billing cycle, and expiration countdown in server lists and details.",
-          "zh-CN": "在服务器列表与详情页显示 Komari 节点价格、计费周期和到期倒计时。"
-        }
-      },
-      {
-        "key": "showNodeTags",
-        "name": {
-          "en": "Display Node Tags",
-          "zh-CN": "显示节点标签"
-        },
-        "type": "switch",
-        "default": true,
-        "help": {
-          "en": "Show Komari node tags and enable tag filtering.",
-          "zh-CN": "显示 Komari 节点标签并启用标签筛选。"
-        }
-      },
-      {
-        "key": "showExpenseSummary",
-        "name": {
-          "en": "Display VPS Expense Summary Cards",
-          "zh-CN": "显示 VPS 费用汇总卡片"
-        },
-        "type": "switch",
-        "default": true,
-        "help": {
-          "en": "Display aggregate Monthly and Yearly VPS expense summary cards calculated from Komari node pricing.",
-          "zh-CN": "基于 Komari 节点价格汇总显示月度与年度 VPS 费用卡片。"
-        }
-      },
-      {
         "key": "refreshIntervalSeconds",
         "name": {
           "en": "Live Telemetry Refresh Interval (Seconds)",
@@ -96,7 +57,7 @@
         "type": "number",
         "default": 3,
         "help": {
-          "en": "Polling interval when WebSocket live updates are unavailable (2–30 seconds).",
+          "en": "Interval in seconds for requesting live telemetry updates (2–30 seconds).",
           "zh-CN": "实时数据刷新频率（2-30秒）。"
         }
       },
@@ -109,8 +70,8 @@
         "type": "string",
         "default": "Infrastructure at a Glance.",
         "help": {
-          "en": "Displayed under the Nexora brand mark in the sidebar.",
-          "zh-CN": "显示在侧边栏 Nexora 品牌名称下方。"
+          "en": "Displayed under the Nexora brand mark in the top navigation bar.",
+          "zh-CN": "显示在顶部导航栏 Nexora 品牌名称下方。"
         }
       }
     ]

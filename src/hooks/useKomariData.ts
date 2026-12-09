@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { komariApi } from '../services/komariApi';
+import {
+  getKomariClientsWsUrl,
+  komariApi,
+  parseKomariLivePayload,
+} from '../services/komariApi';
 import type {
   KomariLiveResponse,
   KomariMeResponse,
@@ -16,6 +20,8 @@ import {
   mergeNodesWithLive,
 } from '../utils/telemetry';
 
+type LiveTransport = 'http' | 'ws';
+
 export function useKomariData() {
   const [publicSettings, setPublicSettings] = useState<KomariPublicSettings | null>(null);
   const [me, setMe] = useState<KomariMeResponse>({
@@ -25,6 +31,7 @@ export function useKomariData() {
   const [nodes, setNodes] = useState<KomariNode[]>([]);
   const [liveResponse, setLiveResponse] = useState<KomariLiveResponse | null>(null);
   const [acknowledgedAlertIds, setAcknowledgedAlertIds] = useState<Set<string>>(() => new Set());
+  const [liveTransport, setLiveTransport] = useState<LiveTransport>('http');
 
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -32,6 +39,8 @@ export function useKomariData() {
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
   const pollTimerRef = useRef<number | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+  const wsReconnectRef = useRef<number | null>(null);
 
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) {
@@ -42,13 +51,22 @@ export function useKomariData() {
         komariApi.getPublicSettings(),
         komariApi.getMe().catch((): KomariMeResponse => ({ logged_in: false, username: 'Guest' })),
         komariApi.getNodes(),
-        komariApi.getLiveMetrics(),
+        komariApi.getLiveMetrics().catch(() => null),
       ]);
       setPublicSettings(pub);
       setMe(identity);
       setNodes(nodeList);
-      setLiveResponse(live);
-      setLastUpdated(live.server_time);
+      if (live) {
+        setLiveResponse(live);
+        setLastUpdated(live.server_time);
+        setLiveTransport('http');
+      } else {
+        // Stock Komari servers stream live node telemetry over WebSocket /api/clients
+        setLiveTransport('ws');
+        if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+          wsRef.current.send('get');
+        }
+      }
       setError(null);
     } catch (err) {
       const message =
@@ -61,6 +79,13 @@ export function useKomariData() {
   }, []);
 
   const refreshLiveOnly = useCallback(async () => {
+    if (liveTransport === 'ws') {
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send('get');
+      }
+      return;
+    }
+
     try {
       const live = await komariApi.getLiveMetrics();
       setLiveResponse(live);
@@ -68,11 +93,76 @@ export function useKomariData() {
     } catch {
       // Preserve last known telemetry on transient background refresh error
     }
-  }, []);
+  }, [liveTransport]);
 
   useEffect(() => {
     void loadAll(false);
   }, [loadAll]);
+
+  // Connect to stock Komari WebSocket `/api/clients` whenever HTTP `/api/live` is not present
+  useEffect(() => {
+    if (liveTransport !== 'ws') return;
+
+    let disposed = false;
+
+    const connect = () => {
+      if (disposed) return;
+      try {
+        const ws = new WebSocket(getKomariClientsWsUrl());
+        wsRef.current = ws;
+
+        ws.onopen = () => {
+          if (!disposed) {
+            ws.send('get');
+          }
+        };
+
+        ws.onmessage = (event) => {
+          if (disposed || typeof event.data !== 'string') return;
+          try {
+            const parsed = parseKomariLivePayload(JSON.parse(event.data));
+            if (parsed) {
+              setLiveResponse(parsed);
+              setLastUpdated(parsed.server_time);
+            }
+          } catch {
+            // Ignore non-JSON heartbeat frames
+          }
+        };
+
+        ws.onclose = () => {
+          if (wsRef.current === ws) {
+            wsRef.current = null;
+          }
+          if (!disposed) {
+            wsReconnectRef.current = window.setTimeout(connect, 3000);
+          }
+        };
+
+        ws.onerror = () => {
+          ws.close();
+        };
+      } catch {
+        if (!disposed) {
+          wsReconnectRef.current = window.setTimeout(connect, 4000);
+        }
+      }
+    };
+
+    connect();
+
+    return () => {
+      disposed = true;
+      if (wsReconnectRef.current !== null) {
+        window.clearTimeout(wsReconnectRef.current);
+        wsReconnectRef.current = null;
+      }
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+    };
+  }, [liveTransport]);
 
   useEffect(() => {
     const intervalSec = Math.max(

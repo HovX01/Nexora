@@ -22,6 +22,7 @@ import {
   parseNodeTags,
 } from './telemetry';
 import type { KomariLiveMetrics, KomariNode } from '../types/komari';
+import { parseKomariLivePayload } from '../services/komariApi';
 
 const GB = 1024 * 1024 * 1024;
 
@@ -265,4 +266,22 @@ test('formatShortCpuName strips boilerplate suffixes while keeping model identif
   assert.equal(formatShortCpuName('Intel(R) Xeon(R) Gold 6430 CPU @ 2.10GHz'), 'Intel Xeon Gold 6430');
   assert.equal(formatShortCpuName('Ampere Altra Q80-30'), 'Ampere Altra Q80-30');
   assert.equal(formatShortCpuName(''), 'Unknown CPU');
+});
+
+test('parseKomariLivePayload normalizes stock Komari WebSocket /api/clients envelopes', () => {
+  const wsEnvelope = {
+    status: 'success',
+    data: {
+      online: ['n1'],
+      data: {
+        n1: mockLive.n1,
+      },
+    },
+  };
+  const parsed = parseKomariLivePayload(wsEnvelope);
+  assert.ok(parsed);
+  assert.deepEqual(parsed.online, ['n1']);
+  assert.equal(parsed.data.n1.cpu.usage, 30);
+  assert.ok(parsed.server_time.length > 0);
+  assert.equal(parseKomariLivePayload({ status: 'success', data: {} }), null);
 });
