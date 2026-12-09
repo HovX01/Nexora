@@ -6,6 +6,7 @@ import type {
   KomariNode,
   LoadHistoryRecord,
   NodeTrafficUsage,
+  RegionSummary,
   ServerOverviewItem,
   ServerSortField,
   ServerStatusFilter,
@@ -37,6 +38,186 @@ export function formatShortCpuName(cpuName?: string | null): string {
     .replace(/\s+/g, ' ')
     .trim();
   return cleaned || cpuName.trim();
+}
+
+const COUNTRY_NAME_TO_CODE: Record<string, string> = {
+  germany: 'DE',
+  'united states': 'US',
+  usa: 'US',
+  singapore: 'SG',
+  japan: 'JP',
+  'united kingdom': 'GB',
+  uk: 'GB',
+  netherlands: 'NL',
+  france: 'FR',
+  canada: 'CA',
+  australia: 'AU',
+  'hong kong': 'HK',
+  'south korea': 'KR',
+  korea: 'KR',
+  taiwan: 'TW',
+  finland: 'FI',
+  austria: 'AT',
+  switzerland: 'CH',
+  sweden: 'SE',
+  poland: 'PL',
+  brazil: 'BR',
+  india: 'IN',
+  russia: 'RU',
+  china: 'CN',
+  ireland: 'IE',
+  italy: 'IT',
+  spain: 'ES',
+  norway: 'NO',
+  vietnam: 'VN',
+  thailand: 'TH',
+  malaysia: 'MY',
+  indonesia: 'ID',
+  turkey: 'TR',
+  luxembourg: 'LU',
+};
+
+const CODE_TO_COUNTRY_NAME: Record<string, string> = {
+  DE: 'Germany',
+  US: 'United States',
+  SG: 'Singapore',
+  JP: 'Japan',
+  GB: 'United Kingdom',
+  NL: 'Netherlands',
+  FR: 'France',
+  CA: 'Canada',
+  AU: 'Australia',
+  HK: 'Hong Kong',
+  KR: 'South Korea',
+  TW: 'Taiwan',
+  FI: 'Finland',
+  AT: 'Austria',
+  CH: 'Switzerland',
+  SE: 'Sweden',
+  PL: 'Poland',
+  BR: 'Brazil',
+  IN: 'India',
+  RU: 'Russia',
+  CN: 'China',
+  IE: 'Ireland',
+  IT: 'Italy',
+  ES: 'Spain',
+  NO: 'Norway',
+  VN: 'Vietnam',
+  TH: 'Thailand',
+  MY: 'Malaysia',
+  ID: 'Indonesia',
+  TR: 'Turkey',
+  LU: 'Luxembourg',
+};
+
+/**
+ * Extracts a 2-letter uppercase ISO country code from Komari `country_code` or `region`
+ * (including Unicode regional-indicator flag emojis like 🇩🇪, 🇺🇸, 🇯🇵, or "Frankfurt, DE").
+ */
+export function extractCountryCode(region?: string | null, countryCode?: string | null): string {
+  const explicit = (countryCode ?? '').trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(explicit)) {
+    return explicit;
+  }
+
+  const raw = (region ?? '').trim();
+  if (!raw) return 'GL';
+
+  // Detect Unicode regional indicator flag emoji pairs (U+1F1E6..U+1F1FF)
+  const chars = Array.from(raw);
+  for (let i = 0; i < chars.length - 1; i++) {
+    const a = chars[i].codePointAt(0) ?? 0;
+    const b = chars[i + 1].codePointAt(0) ?? 0;
+    if (a >= 0x1f1e6 && a <= 0x1f1ff && b >= 0x1f1e6 && b <= 0x1f1ff) {
+      return (
+        String.fromCharCode(65 + (a - 0x1f1e6)) + String.fromCharCode(65 + (b - 0x1f1e6))
+      );
+    }
+  }
+
+  // Exact 2-letter code or trailing ", DE" / " DE"
+  if (/^[A-Za-z]{2}$/.test(raw)) {
+    return raw.toUpperCase();
+  }
+  const suffixMatch = raw.match(/(?:^|[,\s/(-])([A-Z]{2})(?:\)|\s|$)/);
+  if (suffixMatch) {
+    return suffixMatch[1];
+  }
+
+  // Match known country names
+  const lower = raw.toLowerCase();
+  for (const [name, code] of Object.entries(COUNTRY_NAME_TO_CODE)) {
+    if (lower.includes(name)) return code;
+  }
+
+  return 'GL';
+}
+
+export function getCountryDisplayName(code: string, fallbackRegion?: string): string {
+  const upper = code.trim().toUpperCase();
+  if (upper === 'GL') return fallbackRegion?.trim() || 'Global';
+  if (CODE_TO_COUNTRY_NAME[upper]) return CODE_TO_COUNTRY_NAME[upper];
+  try {
+    const dn = new Intl.DisplayNames(['en'], { type: 'region' });
+    const resolved = dn.of(upper);
+    if (resolved && resolved !== upper) return resolved;
+  } catch {
+    // Fallback below
+  }
+  return fallbackRegion?.trim() || upper;
+}
+
+/**
+ * Concise operating system label for compact VPS cards (e.g. "Ubuntu 24.04", "Debian 12").
+ */
+export function formatShortOsName(os?: string | null): string {
+  if (!os) return 'Linux';
+  const cleaned = os
+    .replace(/\bGNU\/Linux\b/gi, '')
+    .replace(/\bLTS\b/gi, '')
+    .replace(/\((?:[^)]+)\)/g, '')
+    .trim();
+  const match = cleaned.match(/^([A-Za-z]+(?:\s+Linux)?)(?:\s+(\d+(?:\.\d+)?))?/i);
+  if (match) {
+    const distro = match[1].replace(/\s+Linux$/i, '').trim();
+    const ver = match[2] ? ` ${match[2]}` : '';
+    return `${distro}${ver}`;
+  }
+  return cleaned.split(/\s+/).slice(0, 2).join(' ') || 'Linux';
+}
+
+/**
+ * Aggregates servers by country/region for the Regional Overview bar & interactive map.
+ */
+export function computeRegionSummaries(servers: ServerOverviewItem[]): RegionSummary[] {
+  const map = new Map<string, RegionSummary>();
+
+  for (const s of servers) {
+    const code = extractCountryCode(s.node.region, s.node.country_code);
+    const existing = map.get(code);
+    if (existing) {
+      existing.total += 1;
+      if (s.online) {
+        existing.online += 1;
+        existing.netUp += s.netUp;
+        existing.netDown += s.netDown;
+      }
+    } else {
+      map.set(code, {
+        code,
+        name: getCountryDisplayName(code, s.node.region),
+        total: 1,
+        online: s.online ? 1 : 0,
+        netUp: s.online ? s.netUp : 0,
+        netDown: s.online ? s.netDown : 0,
+      });
+    }
+  }
+
+  return Array.from(map.values()).sort(
+    (a, b) => b.total - a.total || b.online - a.online || a.name.localeCompare(b.name)
+  );
 }
 
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'] as const;
@@ -630,6 +811,7 @@ export interface ServerFilterOptions {
   status: ServerStatusFilter;
   group: string;
   tag?: string;
+  regionCode?: string;
   sortBy: ServerSortField;
   sortDir: SortDirection;
 }
@@ -645,6 +827,10 @@ export function filterAndSortServers(
     if (options.status === 'offline' && item.online) return false;
     if (options.group && options.group !== 'all' && item.node.group !== options.group) {
       return false;
+    }
+    if (options.regionCode && options.regionCode !== 'all') {
+      const code = extractCountryCode(item.node.region, item.node.country_code);
+      if (code !== options.regionCode) return false;
     }
     if (
       options.tag &&

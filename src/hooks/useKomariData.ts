@@ -9,11 +9,13 @@ import type {
   KomariMeResponse,
   KomariNode,
   KomariPublicSettings,
+  NodeNetSample,
   ServerOverviewItem,
 } from '../types/komari';
 import {
   computeFleetExpenseSummary,
   computeFleetStats,
+  computeRegionSummaries,
   deriveTelemetryAlerts,
   extractUniqueGroups,
   extractUniqueTags,
@@ -37,6 +39,8 @@ export function useKomariData() {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [nodeNetHistory, setNodeNetHistory] = useState<Record<string, NodeNetSample[]>>({});
+  const [fleetNetHistory, setFleetNetHistory] = useState<NodeNetSample[]>([]);
 
   const pollTimerRef = useRef<number | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -191,8 +195,31 @@ export function useKomariData() {
 
   const fleetStats = useMemo(() => computeFleetStats(servers), [servers]);
   const expenseSummary = useMemo(() => computeFleetExpenseSummary(servers), [servers]);
+  const regions = useMemo(() => computeRegionSummaries(servers), [servers]);
   const groups = useMemo(() => extractUniqueGroups(servers), [servers]);
   const tags = useMemo(() => extractUniqueTags(servers), [servers]);
+
+  // Append rolling live network samples per server & fleet for micro sparklines
+  useEffect(() => {
+    if (!liveResponse || servers.length === 0) return;
+
+    setNodeNetHistory((prev) => {
+      const next: Record<string, NodeNetSample[]> = { ...prev };
+      for (const s of servers) {
+        const list = prev[s.node.uuid] ?? [];
+        const sample: NodeNetSample = { up: s.netUp, down: s.netDown };
+        next[s.node.uuid] = [...list.slice(-23), sample];
+      }
+      return next;
+    });
+
+    setFleetNetHistory((prev) => [
+      ...prev.slice(-23),
+      { up: fleetStats.totalNetUpSpeed, down: fleetStats.totalNetDownSpeed },
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastUpdated]);
+
   const alerts = useMemo(
     () => deriveTelemetryAlerts(servers, acknowledgedAlertIds),
     [servers, acknowledgedAlertIds]
@@ -222,6 +249,9 @@ export function useKomariData() {
     servers,
     fleetStats,
     expenseSummary,
+    regions,
+    nodeNetHistory,
+    fleetNetHistory,
     groups,
     tags,
     alerts,

@@ -32,16 +32,14 @@ export const ResourceProgress: React.FC<ResourceProgressProps> = ({
       ? 'bg-[#DC2626] dark:bg-[#EF4444]'
       : severity === 'warning'
         ? 'bg-[#D97706] dark:bg-[#F59E0B]'
-        : 'bg-[#4F46E5] dark:bg-[#6366F1]';
+        : 'bg-[#18181B] dark:bg-[#E4E4E7]';
 
   const textColor =
     severity === 'danger'
       ? 'text-[#DC2626] dark:text-[#EF4444]'
       : severity === 'warning'
         ? 'text-[#D97706] dark:text-[#F59E0B]'
-        : 'text-[#0F172A] dark:text-[#F1F5F9]';
-
-  const showShimmer = active && clamped > 1;
+        : 'text-[#171717] dark:text-[#F4F4F5]';
 
   return (
     <div className={cn('w-full', className)}>
@@ -53,7 +51,7 @@ export const ResourceProgress: React.FC<ResourceProgressProps> = ({
           )}
         >
           {label ? (
-            <span className="font-medium text-[#64748B] dark:text-[#94A3B8] truncate">
+            <span className="font-medium text-[#71717A] dark:text-[#A1A1AA] truncate">
               {label}
             </span>
           ) : (
@@ -65,7 +63,7 @@ export const ResourceProgress: React.FC<ResourceProgressProps> = ({
           )}
           <div className="flex items-baseline gap-2 shrink-0">
             {detail && (
-              <span className="font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+              <span className="font-mono text-[11px] text-[#71717A] dark:text-[#A1A1AA] tabular-nums">
                 {detail}
               </span>
             )}
@@ -81,8 +79,8 @@ export const ResourceProgress: React.FC<ResourceProgressProps> = ({
       )}
       <div
         className={cn(
-          'w-full overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[#1B2638]',
-          compact ? 'h-1.5' : 'h-2'
+          'relative w-full overflow-hidden rounded-full bg-[#E8E6E1] dark:bg-[#27272A]',
+          compact ? 'h-[3px]' : 'h-1.5'
         )}
         role="progressbar"
         aria-valuenow={Math.round(clamped)}
@@ -93,9 +91,7 @@ export const ResourceProgress: React.FC<ResourceProgressProps> = ({
         <motion.div
           className={cn(
             'h-full rounded-full transition-colors duration-300',
-            barColor,
-            showShimmer && 'nx-bar-shimmer',
-            showShimmer && severity !== 'normal' && 'nx-bar-shimmer-fast'
+            active ? barColor : 'bg-[#A1A1AA]/40 dark:bg-[#52525B]'
           )}
           initial={{ width: 0 }}
           animate={{ width: `${clamped}%` }}
@@ -104,6 +100,18 @@ export const ResourceProgress: React.FC<ResourceProgressProps> = ({
               ? { duration: 0 }
               : { type: 'spring', stiffness: 110, damping: 20, mass: 0.7 }
           }
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-[#FFFFFF]/70 dark:bg-[#151518]/70"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#FFFFFF]/70 dark:bg-[#151518]/70"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-3/4 w-px bg-[#FFFFFF]/70 dark:bg-[#151518]/70"
         />
       </div>
     </div>

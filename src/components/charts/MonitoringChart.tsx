@@ -55,10 +55,10 @@ export const MonitoringChart: React.FC<MonitoringChartProps> = React.memo(
     className,
   }) => {
     const isDark = theme === 'dark';
-    const gridColor = isDark ? '#263247' : '#E2E8F0';
-    const tickColor = isDark ? '#94A3B8' : '#64748B';
-    const tooltipBg = isDark ? '#1B2638' : '#FFFFFF';
-    const tooltipBorder = isDark ? '#263247' : '#E2E8F0';
+    const gridColor = isDark ? '#27272A' : '#ECEAE4';
+    const tickColor = isDark ? '#A1A1AA' : '#71717A';
+    const tooltipBg = isDark ? '#18181B' : '#FFFFFF';
+    const tooltipBorder = isDark ? '#27272A' : '#E8E6E1';
 
     const gradientPrefix = React.useId().replace(/:/g, '');
 
@@ -67,20 +67,20 @@ export const MonitoringChart: React.FC<MonitoringChartProps> = React.memo(
     return (
       <div
         className={cn(
-          'rounded-xl border border-[#E2E8F0] dark:border-[#263247] bg-[#FFFFFF] dark:bg-[#151E2D] p-5',
+          'rounded-xl border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] p-5',
           className
         )}
       >
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+            <h3 className="text-sm font-semibold text-[#171717] dark:text-[#F4F4F5]">
               {title}
             </h3>
             {subtitle && (
-              <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">{subtitle}</p>
+              <p className="mt-0.5 text-xs text-[#71717A] dark:text-[#A1A1AA]">{subtitle}</p>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#71717A] dark:text-[#A1A1AA]">
             {series.map((s) => {
               const rawLatest = latestPoint?.[s.dataKey];
               const latestNum =
@@ -101,7 +101,7 @@ export const MonitoringChart: React.FC<MonitoringChartProps> = React.memo(
                   <span>{s.label}</span>
                   {formattedLatest && (
                     <span
-                      className="font-mono font-semibold tabular-nums text-[#0F172A] dark:text-[#F1F5F9]"
+                      className="font-mono font-semibold tabular-nums text-[#171717] dark:text-[#F4F4F5]"
                       data-testid={`chart-live-${s.dataKey}`}
                     >
                       {formattedLatest}

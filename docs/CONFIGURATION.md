@@ -17,15 +17,13 @@ No custom backend routes or database changes are needed.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `defaultTheme` | `select` (`dark`, `light`) | `dark` | Initial color mode for new visitors. |
-| `defaultServerView` | `select` (`table`, `cards`) | `table` | Default server directory view on desktop. |
-| `showNodePrice` | `switch` | `true` | Show each VPS's Komari price, billing cycle, and expiration countdown. |
-| `showNodeTags` | `switch` | `true` | Show each VPS's Komari tags and enable tag filtering. |
-| `showExpenseSummary` | `switch` | `true` | Show aggregate Monthly and Yearly VPS Expense Summary cards derived from Komari node pricing. |
-| `refreshIntervalSeconds` | `number` (`2`–`30`) | `3` | Live polling refresh interval in seconds. |
-| `brandTagline` | `string` | `Infrastructure at a Glance.` | Subtitle shown under the Nexora logo. |
+| `defaultTheme` | `select` (`light`, `dark`) | `light` | Initial color mode for new visitors. |
+| `defaultServerView` | `select` (`cards`, `table`) | `cards` | Default server directory view on desktop. |
+| `refreshIntervalSeconds` | `number` (`2`–`30`) | `3` | Live polling / WebSocket refresh interval in seconds. |
+| `brandTagline` | `string` | `Infrastructure at a Glance.` | Subtitle configured for the Nexora theme. |
 
-## 3. Per-VPS Pricing & Tag Formatting
+## 3. Per-VPS Pricing, Bandwidth & Tag Formatting
 
 - **Node Tags**: Nexora parses both Komari's semicolon-separated string format (e.g. `"eu-central;api-gateway;nvme"`) and array tags, automatically stripping internal Komari tag directives such as `<TRD:1>`.
-- **Per-Node Pricing**: Supports monthly (`30` days), quarterly (`90` days), semi-annual (`180` days), yearly (`365` days), custom day cycles, and free/one-time (`0` or `-1`) nodes, normalizing paid recurring nodes into the Overview Monthly & Yearly VPS Expense Summary cards.
+- **Per-Node Pricing**: Supports monthly (`30` days), quarterly (`90` days), semi-annual (`180` days), yearly (`365` days), multi-year (`730`–`1825` days), custom day cycles, and free/one-time (`0` or `-1`) nodes, normalizing paid recurring nodes into an admin-only unified `$` USD Expense Summary with native currency totals underneath.
+- **Per-Node Bandwidth Quotas**: Automatically displays live upload/download speeds plus cumulative traffic usage and quota progress following Komari's `traffic_limit` and `traffic_limit_type` (`sum`, `max`, `min`, `up`, `down`) rules.

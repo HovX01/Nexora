@@ -598,8 +598,8 @@ async function startServer() {
         description: 'Infrastructure at a Glance.',
         theme: 'nexora',
         theme_settings: {
-          defaultTheme: 'dark',
-          defaultServerView: 'table',
+          defaultTheme: 'light',
+          defaultServerView: 'cards',
           showNodePrice: true,
           showNodeTags: true,
           showExpenseSummary: true,

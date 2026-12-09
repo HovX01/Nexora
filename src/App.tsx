@@ -16,6 +16,9 @@ export default function App() {
     servers,
     fleetStats,
     expenseSummary,
+    regions,
+    nodeNetHistory,
+    fleetNetHistory,
     groups,
     tags,
     loading,
@@ -25,7 +28,7 @@ export default function App() {
     reloadAll,
   } = useKomariData();
 
-  const { theme, toggleTheme } = useTheme('dark');
+  const { theme, toggleTheme } = useTheme('light');
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [selectedServerUuid, setSelectedServerUuid] = useState<string | null>(null);
@@ -52,14 +55,14 @@ export default function App() {
   const baseRanges = publicSettings?.supported_time_ranges ?? [1, 6, 24, 168, 720];
   const supportedRanges = baseRanges.includes(0) ? baseRanges : ([0, ...baseRanges] as const);
   const tagline = publicSettings?.theme_settings?.brandTagline ?? 'Infrastructure at a Glance.';
-  const defaultViewMode = publicSettings?.theme_settings?.defaultServerView ?? 'table';
+  const defaultViewMode = publicSettings?.theme_settings?.defaultServerView ?? 'cards';
   const isAdmin = canViewExpenseSummary(me);
   const showPrivateIp = isAdmin;
 
   const viewKey = selectedServer ? `server-${selectedServer.node.uuid}` : 'overview';
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-[#F8FAFC] dark:bg-[#0B0F19] text-[#0F172A] dark:text-[#F1F5F9]">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#F7F6F3] dark:bg-[#0E0E10] text-[#171717] dark:text-[#F4F4F5]">
       <Topbar
         tagline={tagline}
         selectedServerName={selectedServer?.node.name ?? null}
@@ -76,7 +79,7 @@ export default function App() {
         ref={scrollContainerRef}
         className="flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]"
       >
-        <main className="mx-auto w-full max-w-[1440px] px-4 py-6 lg:px-6">
+        <main className="mx-auto w-full max-w-[1440px] px-4 py-6 lg:px-8">
           {error && (
             <ErrorBanner
               message={error}
@@ -109,6 +112,9 @@ export default function App() {
                   servers={servers}
                   groups={groups}
                   tags={tags}
+                  regions={regions}
+                  nodeNetHistory={nodeNetHistory}
+                  fleetNetHistory={fleetNetHistory}
                   fleetStats={fleetStats}
                   expenseSummary={expenseSummary}
                   loading={loading}
@@ -131,9 +137,9 @@ export default function App() {
         position="bottom-right"
         toastOptions={{
           style: {
-            background: theme === 'dark' ? '#151E2D' : '#FFFFFF',
-            border: theme === 'dark' ? '1px solid #263247' : '1px solid #E2E8F0',
-            color: theme === 'dark' ? '#F1F5F9' : '#0F172A',
+            background: theme === 'dark' ? '#151518' : '#FFFFFF',
+            border: theme === 'dark' ? '1px solid #27272A' : '1px solid #E8E6E1',
+            color: theme === 'dark' ? '#F4F4F5' : '#171717',
           },
         }}
       />

@@ -282,6 +282,20 @@ export interface TelemetryAlert {
 /**
  * Aggregate fleet KPI stats calculated from real node metrics.
  */
+export interface NodeNetSample {
+  up: number;
+  down: number;
+}
+
+export interface RegionSummary {
+  code: string;
+  name: string;
+  total: number;
+  online: number;
+  netUp: number;
+  netDown: number;
+}
+
 export interface FleetSummaryStats {
   totalServers: number;
   onlineServers: number;

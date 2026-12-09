@@ -40,19 +40,19 @@ export const TelemetryGauge: React.FC<TelemetryGaugeProps> = React.memo(
         ? 'stroke-[#DC2626] dark:stroke-[#EF4444]'
         : severity === 'warning'
           ? 'stroke-[#D97706] dark:stroke-[#F59E0B]'
-          : 'stroke-[#4F46E5] dark:stroke-[#6366F1]';
+          : 'stroke-[#18181B] dark:stroke-[#E4E4E7]';
 
     const valueClass =
       severity === 'danger'
         ? 'text-[#DC2626] dark:text-[#EF4444]'
         : severity === 'warning'
           ? 'text-[#D97706] dark:text-[#F59E0B]'
-          : 'text-[#0F172A] dark:text-[#F1F5F9]';
+          : 'text-[#171717] dark:text-[#F4F4F5]';
 
     return (
       <div
         className={cn(
-          'flex flex-col items-center rounded-lg border border-[#E2E8F0] dark:border-[#263247] bg-[#F8FAFC] dark:bg-[#101725] p-3 text-center',
+          'flex flex-col items-center rounded-xl border border-[#E8E6E1] dark:border-[#27272A] bg-[#FAF9F7] dark:bg-[#111114] p-3 text-center',
           className
         )}
       >
@@ -70,7 +70,7 @@ export const TelemetryGauge: React.FC<TelemetryGaugeProps> = React.memo(
               r={radius}
               fill="none"
               strokeWidth={strokeWidth}
-              className="stroke-[#E2E8F0] dark:stroke-[#1B2638]"
+              className="stroke-[#E8E6E1] dark:stroke-[#27272A]"
             />
             <motion.circle
               cx={size / 2}
@@ -87,10 +87,7 @@ export const TelemetryGauge: React.FC<TelemetryGaugeProps> = React.memo(
                   ? { duration: 0 }
                   : { type: 'spring', stiffness: 95, damping: 18, mass: 0.7 }
               }
-              className={cn(
-                strokeClass,
-                active && clamped > 0 && 'drop-shadow-[0_0_6px_rgba(99,102,241,0.28)]'
-              )}
+              className={active ? strokeClass : 'stroke-[#A1A1AA]/40 dark:stroke-[#52525B]'}
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -102,11 +99,11 @@ export const TelemetryGauge: React.FC<TelemetryGaugeProps> = React.memo(
           </div>
         </div>
 
-        <div className="mt-2 text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9]">
+        <div className="mt-2 text-xs font-medium text-[#171717] dark:text-[#F4F4F5]">
           {label}
         </div>
         {detail && (
-          <div className="mt-0.5 max-w-full truncate font-mono text-[10px] tabular-nums text-[#64748B] dark:text-[#94A3B8]">
+          <div className="mt-0.5 max-w-full truncate font-mono text-[10px] tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
             {detail}
           </div>
         )}

@@ -46,45 +46,45 @@ export const Topbar: React.FC<TopbarProps> = ({
   const isSignedIn = isAdmin;
 
   return (
-    <header className="relative z-30 h-14 shrink-0 border-b border-[#E2E8F0] dark:border-[#263247] bg-[#FFFFFF]/95 dark:bg-[#101725]/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-full w-full max-w-[1440px] items-center justify-between gap-4 px-4 lg:px-6">
+    <header className="relative z-30 h-14 shrink-0 border-b border-[#E8E6E1] dark:border-[#27272A] bg-[#F7F6F3]/95 dark:bg-[#0E0E10]/95 backdrop-blur-sm">
+      <div className="mx-auto flex h-full w-full max-w-[1440px] items-center justify-between gap-4 px-4 lg:px-8">
         {/* Left: Nexora brand + optional server detail breadcrumb */}
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={() => onBackToOverview?.()}
             aria-label="Nexora Overview"
-            className="flex items-center text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] dark:focus-visible:ring-[#6366F1] rounded-lg cursor-pointer"
+            className="flex items-center text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18181B]/30 dark:focus-visible:ring-[#F4F4F5]/30 rounded-lg cursor-pointer"
           >
-            <NexoraLogo showTagline tagline={tagline} />
+            <NexoraLogo showTagline={false} tagline={tagline} />
           </button>
 
           {selectedServerName && (
             <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
               <ChevronRight
-                className="h-3.5 w-3.5 shrink-0 text-[#94A3B8] dark:text-[#475569]"
+                className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA] dark:text-[#52525B]"
                 aria-hidden="true"
               />
               <button
                 type="button"
                 onClick={() => onBackToOverview?.()}
-                className="hidden sm:inline font-medium text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9] transition-colors cursor-pointer whitespace-nowrap"
+                className="hidden sm:inline font-medium text-[#71717A] dark:text-[#A1A1AA] hover:text-[#171717] dark:hover:text-[#F4F4F5] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Overview
               </button>
               <ChevronRight
-                className="hidden sm:inline h-3.5 w-3.5 shrink-0 text-[#94A3B8] dark:text-[#475569]"
+                className="hidden sm:inline h-3.5 w-3.5 shrink-0 text-[#A1A1AA] dark:text-[#52525B]"
                 aria-hidden="true"
               />
-              <span className="truncate font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+              <span className="truncate font-semibold text-[#171717] dark:text-[#F4F4F5]">
                 {selectedServerName}
               </span>
             </nav>
           )}
         </div>
 
-        {/* Right: Compact utility controls */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Right: Minimal utility controls */}
+        <div className="flex items-center gap-1 shrink-0">
           <Button
             type="button"
             variant="ghost"
@@ -96,8 +96,8 @@ export const Topbar: React.FC<TopbarProps> = ({
           >
             <RefreshCw
               className={cn(
-                'h-4 w-4 text-[#64748B] dark:text-[#94A3B8]',
-                refreshing && 'animate-spin text-[#4F46E5] dark:text-[#6366F1]'
+                'h-4 w-4 text-[#71717A] dark:text-[#A1A1AA]',
+                refreshing && 'animate-spin text-[#171717] dark:text-[#F4F4F5]'
               )}
             />
           </Button>
@@ -109,32 +109,32 @@ export const Topbar: React.FC<TopbarProps> = ({
               <button
                 type="button"
                 aria-label="Account menu"
-                className="ml-1 flex h-9 items-center gap-2 rounded-lg border border-[#E2E8F0] dark:border-[#263247] bg-[#F8FAFC] dark:bg-[#1B2638] px-2.5 text-xs font-medium text-[#0F172A] dark:text-[#F1F5F9] hover:bg-[#F1F5F9] dark:hover:bg-[#233148] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="ml-1 flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] hover:bg-[#ECEAE4] dark:hover:bg-[#1D1D22] hover:text-[#171717] dark:hover:text-[#F4F4F5] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 {isSignedIn ? (
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#6366F1] shrink-0" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#171717] dark:text-[#F4F4F5] shrink-0" />
                 ) : (
-                  <User className="h-3.5 w-3.5 text-[#64748B] dark:text-[#94A3B8] shrink-0" />
+                  <User className="h-3.5 w-3.5 shrink-0" />
                 )}
                 <span className="hidden sm:inline max-w-[100px] truncate">
-                  {isSignedIn ? me.username : 'Guest'}
+                  {isSignedIn ? me.username : 'Sign in'}
                 </span>
               </button>
             </DropdownMenuTrigger>
 
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel>
-                <div className="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                <div className="font-semibold text-[#171717] dark:text-[#F4F4F5]">
                   {isSignedIn ? me.username : 'Public Status View'}
                 </div>
-                <div className="mt-0.5 text-[11px] font-normal text-[#64748B] dark:text-[#94A3B8]">
+                <div className="mt-0.5 text-[11px] font-normal text-[#71717A] dark:text-[#A1A1AA]">
                   {isSignedIn ? 'Komari session active' : 'Read-only monitoring display'}
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <a href="/admin" className="flex w-full items-center gap-2">
-                  <ExternalLink className="h-4 w-4 text-[#4F46E5] dark:text-[#6366F1]" />
+                  <ExternalLink className="h-4 w-4 text-[#71717A] dark:text-[#A1A1AA]" />
                   <span>Komari Admin Panel</span>
                 </a>
               </DropdownMenuItem>

@@ -37,7 +37,7 @@ export const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({
     role="group"
     aria-label="Chart time range"
     className={cn(
-      'inline-flex items-center rounded-lg border border-[#E2E8F0] dark:border-[#263247] bg-[#F8FAFC] dark:bg-[#101725] p-0.5',
+      'inline-flex items-center rounded-lg border border-[#E8E6E1] dark:border-[#27272A] bg-[#F1EFEA] dark:bg-[#151518] p-0.5',
       className
     )}
   >
@@ -53,8 +53,8 @@ export const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({
           className={cn(
             'rounded-md px-2.5 py-1 text-xs font-medium font-mono tabular-nums transition-colors cursor-pointer whitespace-nowrap',
             active
-              ? 'bg-[#FFFFFF] dark:bg-[#1B2638] text-[#0F172A] dark:text-[#F1F5F9] shadow-xs'
-              : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+              ? 'bg-[#FFFFFF] dark:bg-[#27272A] text-[#171717] dark:text-[#F4F4F5] shadow-2xs'
+              : 'text-[#71717A] dark:text-[#A1A1AA] hover:text-[#171717] dark:hover:text-[#F4F4F5]'
           )}
         >
           {LABELS[range]}

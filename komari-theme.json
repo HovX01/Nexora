@@ -27,8 +27,8 @@
           "zh-CN": "默认颜色模式"
         },
         "type": "select",
-        "options": "dark,light",
-        "default": "dark",
+        "options": "light,dark",
+        "default": "light",
         "help": {
           "en": "Initial color mode for visitors before they choose a local preference.",
           "zh-CN": "访客首次访问时的默认颜色模式。"
@@ -41,8 +41,8 @@
           "zh-CN": "默认服务器列表视图"
         },
         "type": "select",
-        "options": "table,cards",
-        "default": "table",
+        "options": "cards,table",
+        "default": "cards",
         "help": {
           "en": "Choose compact data table or responsive card grid as the default layout.",
           "zh-CN": "选择默认使用紧凑表格视图或响应式卡片视图。"

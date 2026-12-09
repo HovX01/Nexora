@@ -44,15 +44,15 @@ export const ExpenseSummary: React.FC<ExpenseSummaryProps> = React.memo(
       <section aria-label="VPS Expense Summary" data-testid="vps-expense-summary">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+            <h2 className="text-sm font-semibold text-[#171717] dark:text-[#F4F4F5]">
               VPS Expense Summary
             </h2>
-            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#71717A] dark:text-[#A1A1AA]">
               <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>Admin only</span>
             </span>
           </div>
-          <span className="font-mono text-xs tabular-nums text-[#64748B] dark:text-[#94A3B8]">
+          <span className="font-mono text-xs tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
             {breakdownNote}
             {currencyLabels ? ` · ${currencyLabels}` : ''}
           </span>
@@ -61,31 +61,30 @@ export const ExpenseSummary: React.FC<ExpenseSummaryProps> = React.memo(
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {/* Card 1: Total Monthly Cost */}
           <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            whileHover={prefersReducedMotion ? undefined : { y: -2 }}
-            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="rounded-xl border border-[#E2E8F0] dark:border-[#263247] bg-[#FFFFFF] dark:bg-[#151E2D] p-5 transition-colors hover:border-[#CBD5E1] dark:hover:border-[#334460]"
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="rounded-xl border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] p-5 transition-colors hover:border-[#D4D2CC] dark:hover:border-[#3F3F46]"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
+              <span className="text-xs font-medium text-[#71717A] dark:text-[#A1A1AA]">
                 Total Monthly Cost
               </span>
               <Wallet
-                className="h-4 w-4 shrink-0 text-[#4F46E5] dark:text-[#6366F1]"
+                className="h-4 w-4 shrink-0 text-[#71717A] dark:text-[#A1A1AA]"
                 aria-hidden="true"
               />
             </div>
 
-            <div className="mt-2.5 flex items-baseline gap-1.5">
-              <span className="font-mono text-2xl font-semibold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
+            <div className="mt-2 flex items-baseline gap-1.5">
+              <span className="font-mono text-2xl font-semibold tracking-tight text-[#171717] dark:text-[#F4F4F5] tabular-nums">
                 {formatCurrencyValue(summary.monthlyTotal, 'USD')}
               </span>
-              <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
+              <span className="text-xs font-medium text-[#71717A] dark:text-[#A1A1AA]">
                 / month
               </span>
               {summary.hasCurrencyConversion && (
-                <span className="font-mono text-[11px] text-[#94A3B8] dark:text-[#64748B]">
+                <span className="font-mono text-[11px] text-[#A1A1AA] dark:text-[#71717A]">
                   · est. USD
                 </span>
               )}
@@ -93,14 +92,14 @@ export const ExpenseSummary: React.FC<ExpenseSummaryProps> = React.memo(
 
             {showCurrencyBreakdown && (
               <div
-                className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono text-xs font-medium text-[#334155] dark:text-[#CBD5E1] tabular-nums"
+                className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono text-xs font-medium text-[#52525B] dark:text-[#D4D4D8] tabular-nums"
                 data-testid="monthly-currency-breakdown"
               >
                 {currencies.map((entry, idx) => (
                   <React.Fragment key={entry.currency}>
                     {idx > 0 && (
                       <span
-                        className="text-[#94A3B8] dark:text-[#475569]"
+                        className="text-[#A1A1AA] dark:text-[#52525B]"
                         aria-hidden="true"
                       >
                         +
@@ -108,7 +107,7 @@ export const ExpenseSummary: React.FC<ExpenseSummaryProps> = React.memo(
                     )}
                     <span>
                       {formatCurrencyValue(entry.monthlyTotal, entry.currency)}{' '}
-                      <span className="text-[11px] font-normal text-[#64748B] dark:text-[#94A3B8]">
+                      <span className="text-[11px] font-normal text-[#71717A] dark:text-[#A1A1AA]">
                         {entry.currency}
                       </span>
                     </span>
@@ -117,7 +116,7 @@ export const ExpenseSummary: React.FC<ExpenseSummaryProps> = React.memo(
               </div>
             )}
 
-            <p className="mt-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+            <p className="mt-1.5 text-xs text-[#71717A] dark:text-[#A1A1AA]">
               {summary.hasCurrencyConversion
                 ? 'Unified USD total converted from native billing currencies'
                 : 'Normalized monthly recurring cost across all Komari nodes'}
@@ -127,31 +126,30 @@ export const ExpenseSummary: React.FC<ExpenseSummaryProps> = React.memo(
 
           {/* Card 2: Total Yearly Cost */}
           <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            whileHover={prefersReducedMotion ? undefined : { y: -2 }}
-            transition={{ duration: 0.24, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
-            className="rounded-xl border border-[#E2E8F0] dark:border-[#263247] bg-[#FFFFFF] dark:bg-[#151E2D] p-5 transition-colors hover:border-[#CBD5E1] dark:hover:border-[#334460]"
+            transition={{ duration: 0.2, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
+            className="rounded-xl border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] p-5 transition-colors hover:border-[#D4D2CC] dark:hover:border-[#3F3F46]"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
+              <span className="text-xs font-medium text-[#71717A] dark:text-[#A1A1AA]">
                 Total Yearly Cost
               </span>
               <CalendarDays
-                className="h-4 w-4 shrink-0 text-[#4F46E5] dark:text-[#6366F1]"
+                className="h-4 w-4 shrink-0 text-[#71717A] dark:text-[#A1A1AA]"
                 aria-hidden="true"
               />
             </div>
 
-            <div className="mt-2.5 flex items-baseline gap-1.5">
-              <span className="font-mono text-2xl font-semibold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
+            <div className="mt-2 flex items-baseline gap-1.5">
+              <span className="font-mono text-2xl font-semibold tracking-tight text-[#171717] dark:text-[#F4F4F5] tabular-nums">
                 {formatCurrencyValue(summary.yearlyTotal, 'USD')}
               </span>
-              <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
+              <span className="text-xs font-medium text-[#71717A] dark:text-[#A1A1AA]">
                 / year
               </span>
               {summary.hasCurrencyConversion && (
-                <span className="font-mono text-[11px] text-[#94A3B8] dark:text-[#64748B]">
+                <span className="font-mono text-[11px] text-[#A1A1AA] dark:text-[#71717A]">
                   · est. USD
                 </span>
               )}
@@ -159,14 +157,14 @@ export const ExpenseSummary: React.FC<ExpenseSummaryProps> = React.memo(
 
             {showCurrencyBreakdown && (
               <div
-                className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono text-xs font-medium text-[#334155] dark:text-[#CBD5E1] tabular-nums"
+                className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono text-xs font-medium text-[#52525B] dark:text-[#D4D4D8] tabular-nums"
                 data-testid="yearly-currency-breakdown"
               >
                 {currencies.map((entry, idx) => (
                   <React.Fragment key={entry.currency}>
                     {idx > 0 && (
                       <span
-                        className="text-[#94A3B8] dark:text-[#475569]"
+                        className="text-[#A1A1AA] dark:text-[#52525B]"
                         aria-hidden="true"
                       >
                         +
@@ -174,7 +172,7 @@ export const ExpenseSummary: React.FC<ExpenseSummaryProps> = React.memo(
                     )}
                     <span>
                       {formatCurrencyValue(entry.yearlyTotal, entry.currency)}{' '}
-                      <span className="text-[11px] font-normal text-[#64748B] dark:text-[#94A3B8]">
+                      <span className="text-[11px] font-normal text-[#71717A] dark:text-[#A1A1AA]">
                         {entry.currency}
                       </span>
                     </span>
@@ -183,7 +181,7 @@ export const ExpenseSummary: React.FC<ExpenseSummaryProps> = React.memo(
               </div>
             )}
 
-            <p className="mt-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+            <p className="mt-1.5 text-xs text-[#71717A] dark:text-[#A1A1AA]">
               {summary.hasCurrencyConversion
                 ? 'Annualized USD total converted from native billing currencies'
                 : 'Annualized recurring cost across all Komari nodes'}

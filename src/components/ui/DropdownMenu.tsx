@@ -21,7 +21,7 @@ export const DropdownMenuContent = React.forwardRef<
       sideOffset={sideOffset}
       collisionPadding={collisionPadding}
       className={cn(
-        'z-50 min-w-[224px] overflow-hidden rounded-lg border border-[#E2E8F0] dark:border-[#263247] bg-[#FFFFFF] dark:bg-[#151E2D] p-1 text-[#0F172A] dark:text-[#F1F5F9] shadow-xl ring-1 ring-black/5 dark:ring-white/5',
+        'z-50 min-w-[224px] overflow-hidden rounded-lg border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] p-1 text-[#171717] dark:text-[#F4F4F5] shadow-lg ring-1 ring-black/5 dark:ring-white/5',
         className
       )}
       {...props}
@@ -37,7 +37,7 @@ export const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex cursor-pointer select-none items-center gap-2 rounded-md px-2.5 py-2 text-sm outline-none transition-colors hover:bg-[#F1F5F9] dark:hover:bg-[#1B2638] focus:bg-[#F1F5F9] dark:focus:bg-[#1B2638] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      'relative flex cursor-pointer select-none items-center gap-2 rounded-md px-2.5 py-2 text-sm outline-none transition-colors hover:bg-[#F1EFEA] dark:hover:bg-[#1D1D22] focus:bg-[#F1EFEA] dark:focus:bg-[#1D1D22] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className
     )}
     {...props}
@@ -53,14 +53,14 @@ export const DropdownMenuCheckboxItem = React.forwardRef<
     ref={ref}
     checked={checked}
     className={cn(
-      'relative flex cursor-pointer select-none items-center rounded-md py-2 pl-8 pr-2.5 text-sm outline-none transition-colors hover:bg-[#F1F5F9] dark:hover:bg-[#1B2638] focus:bg-[#F1F5F9] dark:focus:bg-[#1B2638] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      'relative flex cursor-pointer select-none items-center rounded-md py-2 pl-8 pr-2.5 text-sm outline-none transition-colors hover:bg-[#F1EFEA] dark:hover:bg-[#1D1D22] focus:bg-[#F1EFEA] dark:focus:bg-[#1D1D22] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className
     )}
     {...props}
   >
     <span className="absolute left-2.5 flex h-3.5 w-3.5 items-center justify-center">
       <DropdownMenuPrimitive.ItemIndicator>
-        <Check className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#6366F1]" />
+        <Check className="h-3.5 w-3.5 text-[#171717] dark:text-[#F4F4F5]" />
       </DropdownMenuPrimitive.ItemIndicator>
     </span>
     {children}
@@ -75,7 +75,7 @@ export const DropdownMenuLabel = React.forwardRef<
   <DropdownMenuPrimitive.Label
     ref={ref}
     className={cn(
-      'px-2.5 py-1.5 text-xs font-medium text-[#64748B] dark:text-[#94A3B8]',
+      'px-2.5 py-1.5 text-xs font-medium text-[#71717A] dark:text-[#A1A1AA]',
       className
     )}
     {...props}
@@ -89,7 +89,7 @@ export const DropdownMenuSeparator = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DropdownMenuPrimitive.Separator
     ref={ref}
-    className={cn('-mx-1 my-1 h-px bg-[#E2E8F0] dark:bg-[#263247]', className)}
+    className={cn('-mx-1 my-1 h-px bg-[#E8E6E1] dark:bg-[#27272A]', className)}
     {...props}
   />
 ));

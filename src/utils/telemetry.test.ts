@@ -7,8 +7,10 @@ import {
   computeFleetStats,
   computeMonthlyNormalizedPrice,
   computeNodeTrafficUsage,
+  computeRegionSummaries,
   computeYearlyNormalizedPrice,
   deriveTelemetryAlerts,
+  extractCountryCode,
   extractUniqueGroups,
   extractUniqueTags,
   filterAndSortServers,
@@ -20,8 +22,10 @@ import {
   formatPercent,
   formatRelativeHeartbeat,
   formatShortCpuName,
+  formatShortOsName,
   formatSpeed,
   formatUptime,
+  getCountryDisplayName,
   mergeHistoryWithLiveSamples,
   mergeNodesWithLive,
   parseNodeTags,
@@ -471,4 +475,39 @@ test('computeNodeTrafficUsage handles all Komari traffic_limit_type rules and un
   assert.ok(snakeParsed);
   assert.equal(snakeParsed.data.n1.network.totalUp, 5 * GB);
   assert.equal(snakeParsed.data.n1.network.totalDown, 7 * GB);
+});
+
+test('extractCountryCode, formatShortOsName, computeRegionSummaries, and region filtering work cleanly', () => {
+  assert.equal(extractCountryCode('Frankfurt, DE', 'DE'), 'DE');
+  assert.equal(extractCountryCode('🇩🇪 Frankfurt'), 'DE');
+  assert.equal(extractCountryCode('🇺🇸 Los Angeles'), 'US');
+  assert.equal(extractCountryCode('🇯🇵'), 'JP');
+  assert.equal(extractCountryCode('Singapore'), 'SG');
+  assert.equal(getCountryDisplayName('DE'), 'Germany');
+  assert.equal(getCountryDisplayName('US'), 'United States');
+
+  assert.equal(formatShortOsName('Ubuntu 24.04.1 LTS'), 'Ubuntu 24.04');
+  assert.equal(formatShortOsName('Debian GNU/Linux 12 (bookworm)'), 'Debian 12');
+  assert.equal(formatShortOsName('AlmaLinux 9.4'), 'AlmaLinux 9.4');
+
+  const servers = mergeNodesWithLive(mockNodes, ['n1', 'n2'], mockLive);
+  const regions = computeRegionSummaries(servers);
+  assert.equal(regions.length, 3);
+  const deRegion = regions.find((r) => r.code === 'DE');
+  assert.ok(deRegion);
+  assert.equal(deRegion.name, 'Germany');
+  assert.equal(deRegion.online, 1);
+  assert.equal(deRegion.total, 1);
+  assert.equal(deRegion.netUp, 1024 * 1024);
+
+  const filteredByRegion = filterAndSortServers(servers, {
+    search: '',
+    status: 'all',
+    group: 'all',
+    regionCode: 'FI',
+    sortBy: 'default',
+    sortDir: 'asc',
+  });
+  assert.equal(filteredByRegion.length, 1);
+  assert.equal(filteredByRegion[0].node.uuid, 'n2');
 });

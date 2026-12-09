@@ -15,11 +15,11 @@ export const NexoraLogo: React.FC<NexoraLogoProps> = ({
   className,
 }) => {
   return (
-    <div className={cn('flex items-center gap-2.5 select-none', className)}>
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#4F46E5] dark:bg-[#6366F1] text-white shadow-xs">
+    <div className={cn('flex items-center gap-2 select-none', className)}>
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#18181B] dark:bg-[#F4F4F5] text-white dark:text-[#0E0E10]">
         <svg
-          width="18"
-          height="18"
+          width="15"
+          height="15"
           viewBox="0 0 24 24"
           fill="none"
           aria-hidden="true"
@@ -36,11 +36,11 @@ export const NexoraLogo: React.FC<NexoraLogoProps> = ({
       </div>
       {!collapsed && (
         <div className="min-w-0">
-          <div className="text-[15px] font-bold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] leading-none whitespace-nowrap">
+          <div className="text-[15px] font-bold tracking-tight text-[#171717] dark:text-[#F4F4F5] leading-none whitespace-nowrap">
             Nexora
           </div>
           {showTagline && (
-            <div className="mt-1 text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] truncate">
+            <div className="mt-0.5 text-[11px] font-medium text-[#71717A] dark:text-[#A1A1AA] truncate">
               {tagline}
             </div>
           )}

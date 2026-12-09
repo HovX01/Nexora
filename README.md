@@ -2,36 +2,36 @@
 
 **Infrastructure at a Glance.**
 
-Nexora is a modern, responsive, **display-only** frontend theme for [Komari Server Monitoring](https://github.com/komari-monitor/komari) (`v1.0.5+`). It works out of the box with stock Komari endpoints (`/api/public`, `/api/me`, `/api/nodes`, `/api/clients` WebSocket, `/api/records/load`, `/api/records/ping`)—requiring **zero backend modifications**.
+Nexora is an ultra-clean, Swiss-minimalist, **display-only** frontend theme for [Komari Server Monitoring](https://github.com/komari-monitor/komari) (`v1.0.5+`). It works out of the box with stock Komari endpoints (`/api/public`, `/api/me`, `/api/nodes`, `/api/clients` WebSocket, `/api/records/load`, `/api/records/ping`)—requiring **zero backend modifications**.
 
-![Nexora Dark Overview](./docs/screenshots/overview-dark.png)
+![Nexora Light Overview](./docs/screenshots/overview-light.png)
 
 ---
 
 ## Screenshots
 
-### Dark Mode — Overview & Admin Expense Summary
-Displays real-time fleet KPIs, global CPU/Memory & Network throughput charts, and an **Admin-only VPS Expense Summary** that computes a unified `$` USD monthly & yearly total with the exact native per-currency breakdown (e.g., `USD + EUR`) directly underneath.
-
-![Nexora Overview Dark](./docs/screenshots/overview-dark.png)
-
-### Light Mode
-Full dual-theme support with high-contrast typography and automatic preference persistence.
+### Light Mode — Fleet Pulse, Regional Globe & 4-Column VPS Cards
+Warm alabaster canvas paired with flat white cards, hairline borders, a single-line fleet pulse strip, a collapsible dotted world globe with clickable country filters, and 2×2 quarter-tick metric meters (CPU + processor model, RAM, Disk, and cumulative Traffic/Bandwidth quota) alongside live upload/download sparklines.
 
 ![Nexora Overview Light](./docs/screenshots/overview-light.png)
 
+### Dark Mode — Matte Obsidian
+Full dual-theme support with a matching matte obsidian dark palette and crisp tabular monospace numerals.
+
+![Nexora Overview Dark](./docs/screenshots/overview-dark.png)
+
+### Real-Time Fleet Telemetry & VPS Bandwidth Quotas
+Live-updating **Fleet CPU & Memory Utilization** and **Fleet Network Throughput** charts (`Live`, `1h`, `6h`, `24h`, `7d`, `30d`) alongside per-VPS bandwidth usage, quota progress, and admin-only unified `$` USD expense totals (hidden from guest visitors).
+
+![Nexora Fleet Telemetry & Cards](./docs/screenshots/servers-cards.png)
+
 ### Monitored Servers — Table View
-Compact high-density server list with animated radial CPU gauges, CPU model names, 10-cell segmented Memory meters, notched Disk meters, live TX/RX Network ratio bars, always-visible per-VPS pricing & renewal status, clickable `#tags`, and fixed default ordering (`Sort: Fixed`) so rows never jump during live refreshes.
+Switch in one click between the 4-column Card Grid and high-density Table View with fixed default ordering (`Default order`) so servers never jump during live refreshes.
 
 ![Nexora Server Table View](./docs/screenshots/servers-table.png)
 
-### Monitored Servers — Card Grid View
-Switch seamlessly between compact Table view and responsive Card Grid view with live search (by server name, CPU model, region, group, or tag) and instant status/group/tag filters.
-
-![Nexora Server Cards View](./docs/screenshots/servers-cards.png)
-
 ### Node Telemetry Details
-Click any server to inspect real-time CPU, Memory, Disk, and Swap utilization, hardware & billing metadata, network interfaces, historical load charts, and ping latency monitors across `1h`, `6h`, `24h`, `7d`, and `30d` windows.
+Click any server to inspect real-time CPU, Memory, Disk, and Swap utilization, hardware and billing metadata, network interfaces, monthly bandwidth quota, historical load charts, and ping latency monitors across `Live`, `1h`, `6h`, `24h`, `7d`, and `30d` windows.
 
 ![Nexora Server Detail View](./docs/screenshots/server-detail.png)
 
@@ -40,11 +40,12 @@ Click any server to inspect real-time CPU, Memory, Disk, and Swap utilization, h
 ## Key Features
 
 - **100% Display-Only & Stock Komari Compatible**: Connects natively to Komari's public/admin REST endpoints and live WebSocket (`/api/clients`), preserving all native Komari node fields.
+- **Fleet Pulse Strip & Dotted World Globe**: Instant online count, live aggregate upload/download speeds, inline CPU/RAM/Disk/vCPU summary, micro-sparkline, and a collapsible regional overview with clickable country filters.
+- **Minimalist 4-Column VPS Cards & Table View**: Displays country code badges, OS/architecture/virtualization, uptime, 2×2 quarter-tick bars (CPU + short processor model, RAM, Disk, and Traffic/Bandwidth quota honoring Komari's `traffic_limit_type`), live `↑/↓` speeds + micro-sparklines, and quiet pricing/renewal footers.
+- **Real-Time Fleet Telemetry Charts**: Aggregates per-node `/api/records/load` history across active nodes into unified **Fleet CPU & Memory Utilization** and **Fleet Network Throughput** charts that update continuously with live WebSocket ticks.
 - **Admin-Only Multi-Currency Expense Summary**: Automatically hidden from guest visitors (`me.logged_in === false`). For signed-in Komari admins, normalizes monthly (`30d`), quarterly (`90d`), semi-annual (`180d`), yearly (`365d`), and multi-year (`2yr`–`5yr`) plans into a unified `$` USD total with native currency totals displayed underneath.
-- **Global Fleet Telemetry Charts**: Aggregates real per-node `/api/records/load` history across active nodes into unified **Fleet CPU & Memory Utilization** and **Fleet Network Throughput** charts, with live rolling telemetry fallback.
-- **Upgraded Resource Meters**: Radial SVG CPU rings with short processor model labels, segmented Memory cells, notched precision Disk meters, and proportional Upload/Download network bars.
-- **Stable Ordering & Zero Layout Shift**: Defaults to Komari's native node order (`Sort: Fixed`) so servers stay in place during live updates, with dropdown menus locked cleanly against scrollbar shift.
-- **Dual Dark / Light Theme**: Crisp dark slate and light palettes with tabular monospace numerals (`tabular-nums`) for clean vertical scanning.
+- **Stable Ordering & Keyboard Navigation**: Defaults to Komari's native node order (`Default order`) so rows and cards stay in place during live updates, with `/` quick-search focus and zero layout shift.
+- **Dual Alabaster Light / Obsidian Dark Theme**: Clean high-contrast typography with tabular monospace numerals (`tabular-nums`).
 
 ---
 
@@ -88,12 +89,12 @@ Inside Komari **Settings → Theme Management → Nexora**, you can configure:
 
 | Setting | Options / Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `defaultTheme` | `dark`, `light` | `dark` | Initial color mode for first-time visitors |
-| `defaultServerView` | `table`, `cards` | `table` | Default server directory layout |
+| `defaultTheme` | `light`, `dark` | `light` | Initial color mode for first-time visitors |
+| `defaultServerView` | `cards`, `table` | `cards` | Default server directory layout |
 | `refreshIntervalSeconds` | `2` – `30` (number) | `3` | Live telemetry polling / WebSocket request interval |
-| `brandTagline` | string | `Infrastructure at a Glance.` | Subtitle shown beneath the Nexora brand mark |
+| `brandTagline` | string | `Infrastructure at a Glance.` | Subtitle configured for the Nexora theme |
 
-Per-VPS pricing (`price`, `currency`, `billing_cycle`, `expired_at`, `auto_renewal`) and `tags` are read directly from each node's standard settings in Komari. See [docs/CONFIGURATION.md](./docs/CONFIGURATION.md) and [docs/INSTALLATION.md](./docs/INSTALLATION.md) for additional details.
+Per-VPS pricing (`price`, `currency`, `billing_cycle`, `expired_at`, `auto_renewal`), bandwidth limits (`traffic_limit`, `traffic_limit_type`), and `tags` are read directly from each node's standard settings in Komari. See [docs/CONFIGURATION.md](./docs/CONFIGURATION.md) and [docs/INSTALLATION.md](./docs/INSTALLATION.md) for additional details.
 
 ---
 

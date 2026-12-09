@@ -196,9 +196,11 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
     [effectiveRecords]
   );
 
-  const primaryColor = theme === 'dark' ? '#6366F1' : '#4F46E5';
+  const primaryColor = theme === 'dark' ? '#E4E4E7' : '#18181B';
   const successColor = theme === 'dark' ? '#22C55E' : '#16A34A';
   const warningColor = theme === 'dark' ? '#F59E0B' : '#D97706';
+  const upColor = theme === 'dark' ? '#F97316' : '#EA580C';
+  const downColor = theme === 'dark' ? '#3B82F6' : '#2563EB';
 
   return (
     <div className="space-y-6">
@@ -217,12 +219,12 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
           </Button>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0F172A] dark:text-[#F1F5F9]">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F4F4F5]">
                 {node.name}
               </h1>
               <StatusBadge status={online ? 'online' : 'offline'} />
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#71717A] dark:text-[#A1A1AA]">
               {node.hostname && (
                 <>
                   <span className="font-mono">{node.hostname}</span>
@@ -236,7 +238,7 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
               <span>Heartbeat {formatRelativeHeartbeat(server.lastHeartbeat)}</span>
             </div>
             {showTags && parsedTags.length > 0 && (
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono text-[#64748B] dark:text-[#94A3B8]">
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono text-[#71717A] dark:text-[#A1A1AA]">
                 <Tag className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
                 {parsedTags.map((tag, idx) => (
                   <React.Fragment key={tag}>
@@ -263,62 +265,62 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
       {/* System Overview + Resource Monitoring */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Hardware, Plan & System Specs */}
-        <section className="lg:col-span-5 rounded-xl border border-[#E2E8F0] dark:border-[#263247] bg-[#FFFFFF] dark:bg-[#151E2D] p-5">
+        <section className="lg:col-span-5 rounded-xl border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] p-5">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+            <h2 className="text-sm font-semibold text-[#171717] dark:text-[#F4F4F5]">
               System &amp; Plan Details
             </h2>
-            <Server className="h-4 w-4 text-[#64748B] dark:text-[#94A3B8]" aria-hidden="true" />
+            <Server className="h-4 w-4 text-[#71717A] dark:text-[#A1A1AA]" aria-hidden="true" />
           </div>
 
-          <dl className="divide-y divide-[#E2E8F0] dark:divide-[#263247] text-xs">
+          <dl className="divide-y divide-[#F0EEE9] dark:divide-[#222226] text-xs">
             <div className="flex items-center justify-between gap-4 py-2.5">
-              <dt className="text-[#64748B] dark:text-[#94A3B8]">Operating System</dt>
-              <dd className="font-medium text-right text-[#0F172A] dark:text-[#F1F5F9]">
+              <dt className="text-[#71717A] dark:text-[#A1A1AA]">Operating System</dt>
+              <dd className="font-medium text-right text-[#171717] dark:text-[#F4F4F5]">
                 {node.os}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4 py-2.5">
-              <dt className="text-[#64748B] dark:text-[#94A3B8]">Kernel Version</dt>
-              <dd className="font-mono text-right text-[#0F172A] dark:text-[#F1F5F9]">
+              <dt className="text-[#71717A] dark:text-[#A1A1AA]">Kernel Version</dt>
+              <dd className="font-mono text-right text-[#171717] dark:text-[#F4F4F5]">
                 {node.kernel_version}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4 py-2.5">
-              <dt className="text-[#64748B] dark:text-[#94A3B8]">Processor</dt>
-              <dd className="text-right font-medium text-[#0F172A] dark:text-[#F1F5F9] truncate max-w-[220px]">
+              <dt className="text-[#71717A] dark:text-[#A1A1AA]">Processor</dt>
+              <dd className="text-right font-medium text-[#171717] dark:text-[#F4F4F5] truncate max-w-[220px]">
                 {node.cpu_cores} vCPU · {node.cpu_name}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4 py-2.5">
-              <dt className="text-[#64748B] dark:text-[#94A3B8]">Architecture / Virt</dt>
-              <dd className="font-mono text-right text-[#0F172A] dark:text-[#F1F5F9]">
+              <dt className="text-[#71717A] dark:text-[#A1A1AA]">Architecture / Virt</dt>
+              <dd className="font-mono text-right text-[#171717] dark:text-[#F4F4F5]">
                 {node.arch} · {node.virtualization}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4 py-2.5">
-              <dt className="text-[#64748B] dark:text-[#94A3B8]">Uptime</dt>
-              <dd className="font-mono tabular-nums text-right text-[#0F172A] dark:text-[#F1F5F9]">
+              <dt className="text-[#71717A] dark:text-[#A1A1AA]">Uptime</dt>
+              <dd className="font-mono tabular-nums text-right text-[#171717] dark:text-[#F4F4F5]">
                 {formatUptime(server.uptime)}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4 py-2.5">
-              <dt className="text-[#64748B] dark:text-[#94A3B8]">Location</dt>
-              <dd className="inline-flex items-center gap-1 font-medium text-[#0F172A] dark:text-[#F1F5F9]">
-                <Globe className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />
+              <dt className="text-[#71717A] dark:text-[#A1A1AA]">Location</dt>
+              <dd className="inline-flex items-center gap-1 font-medium text-[#171717] dark:text-[#F4F4F5]">
+                <Globe className="h-3.5 w-3.5 text-[#71717A]" aria-hidden="true" />
                 {node.region}
               </dd>
             </div>
             {showPrice && (
               <>
                 <div className="flex items-center justify-between gap-4 py-2.5">
-                  <dt className="text-[#64748B] dark:text-[#94A3B8]">Plan Price</dt>
-                  <dd className="font-mono font-semibold tabular-nums text-right text-[#0F172A] dark:text-[#F1F5F9]">
+                  <dt className="text-[#71717A] dark:text-[#A1A1AA]">Plan Price</dt>
+                  <dd className="font-mono font-semibold tabular-nums text-right text-[#171717] dark:text-[#F4F4F5]">
                     {priceInfo.main}
                     {priceInfo.cycle && (
                       <span
                         className={cn(
-                          'font-normal text-[#64748B] dark:text-[#94A3B8]',
+                          'font-normal text-[#71717A] dark:text-[#A1A1AA]',
                           priceInfo.cycle.startsWith('/') ? 'ml-0.5' : 'ml-1.5'
                         )}
                       >
@@ -328,13 +330,13 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-4 py-2.5">
-                  <dt className="text-[#64748B] dark:text-[#94A3B8]">Billing Cycle</dt>
-                  <dd className="text-right text-[#0F172A] dark:text-[#F1F5F9]">
+                  <dt className="text-[#71717A] dark:text-[#A1A1AA]">Billing Cycle</dt>
+                  <dd className="text-right text-[#171717] dark:text-[#F4F4F5]">
                     {formatBillingCycleLabel(node.billing_cycle)}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-4 py-2.5">
-                  <dt className="text-[#64748B] dark:text-[#94A3B8]">Renewal / Expiry</dt>
+                  <dt className="text-[#71717A] dark:text-[#A1A1AA]">Renewal / Expiry</dt>
                   <dd
                     className={cn(
                       'font-mono tabular-nums text-right',
@@ -342,12 +344,12 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
                         ? 'text-[#DC2626] dark:text-[#EF4444]'
                         : expInfo.tone === 'warning'
                           ? 'text-[#D97706] dark:text-[#F59E0B]'
-                          : 'text-[#0F172A] dark:text-[#F1F5F9]'
+                          : 'text-[#171717] dark:text-[#F4F4F5]'
                     )}
                   >
                     {expInfo.text}
                     {node.expired_at && (
-                      <span className="ml-1.5 text-[#64748B] dark:text-[#94A3B8]">
+                      <span className="ml-1.5 text-[#71717A] dark:text-[#A1A1AA]">
                         ({new Date(node.expired_at).toLocaleDateString()})
                       </span>
                     )}
@@ -357,8 +359,8 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
             )}
             {showPrivateIp && node.ipv4 && (
               <div className="flex items-center justify-between gap-4 py-2.5">
-                <dt className="text-[#64748B] dark:text-[#94A3B8]">IPv4</dt>
-                <dd className="font-mono tabular-nums text-right text-[#0F172A] dark:text-[#F1F5F9]">
+                <dt className="text-[#71717A] dark:text-[#A1A1AA]">IPv4</dt>
+                <dd className="font-mono tabular-nums text-right text-[#171717] dark:text-[#F4F4F5]">
                   {node.ipv4}
                 </dd>
               </div>
@@ -367,13 +369,13 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
         </section>
 
         {/* Live Resource Monitoring */}
-        <section className="lg:col-span-7 rounded-xl border border-[#E2E8F0] dark:border-[#263247] bg-[#FFFFFF] dark:bg-[#151E2D] p-5 flex flex-col justify-between">
+        <section className="lg:col-span-7 rounded-xl border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] p-5 flex flex-col justify-between">
           <div>
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+              <h2 className="text-sm font-semibold text-[#171717] dark:text-[#F4F4F5]">
                 Resource Utilization
               </h2>
-              <Cpu className="h-4 w-4 text-[#4F46E5] dark:text-[#6366F1]" aria-hidden="true" />
+              <Cpu className="h-4 w-4 text-[#71717A] dark:text-[#A1A1AA]" aria-hidden="true" />
             </div>
 
             <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -431,30 +433,30 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-3 gap-3 border-t border-[#E2E8F0] dark:border-[#263247] pt-4">
+          <div className="mt-5 grid grid-cols-3 gap-3 border-t border-[#F0EEE9] dark:border-[#222226] pt-4">
             <div>
-              <div className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+              <div className="text-[11px] font-medium text-[#71717A] dark:text-[#A1A1AA]">
                 Load (1m / 5m / 15m)
               </div>
-              <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#0F172A] dark:text-[#F1F5F9]">
+              <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#171717] dark:text-[#F4F4F5]">
                 {live
                   ? `${live.load.load1.toFixed(2)} / ${live.load.load5.toFixed(2)} / ${live.load.load15.toFixed(2)}`
                   : '0.00 / 0.00 / 0.00'}
               </div>
             </div>
             <div>
-              <div className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+              <div className="text-[11px] font-medium text-[#71717A] dark:text-[#A1A1AA]">
                 Processes
               </div>
-              <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#0F172A] dark:text-[#F1F5F9]">
+              <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#171717] dark:text-[#F4F4F5]">
                 {live?.process ?? 0}
               </div>
             </div>
             <div>
-              <div className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+              <div className="text-[11px] font-medium text-[#71717A] dark:text-[#A1A1AA]">
                 TCP / UDP Sockets
               </div>
-              <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#0F172A] dark:text-[#F1F5F9]">
+              <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#171717] dark:text-[#F4F4F5]">
                 {live ? `${live.connections.tcp} / ${live.connections.udp}` : '0 / 0'}
               </div>
             </div>
@@ -463,61 +465,57 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
       </div>
 
       {/* Network Monitoring Section */}
-      <section className="rounded-xl border border-[#E2E8F0] dark:border-[#263247] bg-[#FFFFFF] dark:bg-[#151E2D] p-5">
+      <section className="rounded-xl border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] p-5">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+          <h2 className="text-sm font-semibold text-[#171717] dark:text-[#F4F4F5]">
             Network Telemetry &amp; Interfaces
           </h2>
-          <Network className="h-4 w-4 text-[#4F46E5] dark:text-[#6366F1]" aria-hidden="true" />
+          <Network className="h-4 w-4 text-[#71717A] dark:text-[#A1A1AA]" aria-hidden="true" />
         </div>
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <div className="rounded-lg bg-[#F8FAFC] dark:bg-[#101725] p-3.5">
-            <div className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+          <div className="rounded-lg border border-[#F0EEE9] dark:border-[#222226] bg-[#FAF9F7] dark:bg-[#111114] p-3.5">
+            <div className="flex items-center gap-1.5 text-xs text-[#71717A] dark:text-[#A1A1AA]">
               <ArrowUp
-                className={cn(
-                  'h-3.5 w-3.5 text-[#4F46E5] dark:text-[#6366F1]',
-                  online && server.netUp > 0 && 'nx-tx-active'
-                )}
+                className="h-3.5 w-3.5 text-[#EA580C] dark:text-[#F97316]"
+                aria-hidden="true"
               />
               <span>Upload Speed</span>
             </div>
-            <div className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#0F172A] dark:text-[#F1F5F9]">
+            <div className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#171717] dark:text-[#F4F4F5]">
               <AnimatedNumber value={server.netUp} format={(v) => formatSpeed(v)} />
             </div>
           </div>
 
-          <div className="rounded-lg bg-[#F8FAFC] dark:bg-[#101725] p-3.5">
-            <div className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+          <div className="rounded-lg border border-[#F0EEE9] dark:border-[#222226] bg-[#FAF9F7] dark:bg-[#111114] p-3.5">
+            <div className="flex items-center gap-1.5 text-xs text-[#71717A] dark:text-[#A1A1AA]">
               <ArrowDown
-                className={cn(
-                  'h-3.5 w-3.5 text-[#16A34A] dark:text-[#22C55E]',
-                  online && server.netDown > 0 && 'nx-rx-active'
-                )}
+                className="h-3.5 w-3.5 text-[#2563EB] dark:text-[#3B82F6]"
+                aria-hidden="true"
               />
               <span>Download Speed</span>
             </div>
-            <div className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#0F172A] dark:text-[#F1F5F9]">
+            <div className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#171717] dark:text-[#F4F4F5]">
               <AnimatedNumber value={server.netDown} format={(v) => formatSpeed(v)} />
             </div>
           </div>
 
-          <div className="rounded-lg bg-[#F8FAFC] dark:bg-[#101725] p-3.5">
-            <div className="text-xs text-[#64748B] dark:text-[#94A3B8]">Total Uploaded</div>
-            <div className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#0F172A] dark:text-[#F1F5F9]">
+          <div className="rounded-lg border border-[#F0EEE9] dark:border-[#222226] bg-[#FAF9F7] dark:bg-[#111114] p-3.5">
+            <div className="text-xs text-[#71717A] dark:text-[#A1A1AA]">Total Uploaded</div>
+            <div className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#171717] dark:text-[#F4F4F5]">
               {formatBytes(server.totalUp, 2)}
             </div>
           </div>
 
-          <div className="rounded-lg bg-[#F8FAFC] dark:bg-[#101725] p-3.5">
-            <div className="text-xs text-[#64748B] dark:text-[#94A3B8]">Total Downloaded</div>
-            <div className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#0F172A] dark:text-[#F1F5F9]">
+          <div className="rounded-lg border border-[#F0EEE9] dark:border-[#222226] bg-[#FAF9F7] dark:bg-[#111114] p-3.5">
+            <div className="text-xs text-[#71717A] dark:text-[#A1A1AA]">Total Downloaded</div>
+            <div className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#171717] dark:text-[#F4F4F5]">
               {formatBytes(server.totalDown, 2)}
             </div>
           </div>
         </div>
 
-        <div className="mt-4 border-t border-[#E2E8F0] dark:border-[#263247] pt-4">
+        <div className="mt-4 border-t border-[#F0EEE9] dark:border-[#222226] pt-4">
           {server.traffic.hasLimit ? (
             <ResourceProgress
               label={`Monthly Bandwidth Quota (${formatTrafficLimitTypeLabel(server.traffic.limitType)})`}
@@ -527,12 +525,12 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
             />
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-medium text-[#64748B] dark:text-[#94A3B8]">
+              <span className="font-medium text-[#71717A] dark:text-[#A1A1AA]">
                 Total Bandwidth Transferred
               </span>
-              <span className="font-mono font-semibold tabular-nums text-[#0F172A] dark:text-[#F1F5F9]">
+              <span className="font-mono font-semibold tabular-nums text-[#171717] dark:text-[#F4F4F5]">
                 {formatBytes(server.traffic.combinedTotal, 2)}{' '}
-                <span className="font-normal text-[#64748B] dark:text-[#94A3B8]">
+                <span className="font-normal text-[#71717A] dark:text-[#A1A1AA]">
                   · Unlimited quota
                 </span>
               </span>
@@ -541,10 +539,10 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
         </div>
 
         {node.interfaces && node.interfaces.length > 0 && (
-          <div className="mt-4 overflow-x-auto border-t border-[#E2E8F0] dark:border-[#263247] pt-4">
+          <div className="mt-4 overflow-x-auto border-t border-[#F0EEE9] dark:border-[#222226] pt-4">
             <table className="w-full min-w-[460px] text-left text-xs">
               <thead>
-                <tr className="text-[#64748B] dark:text-[#94A3B8]">
+                <tr className="text-[#71717A] dark:text-[#A1A1AA]">
                   <th className="pb-2 font-medium">Interface</th>
                   <th className="pb-2 font-medium">Link Speed</th>
                   <th className="pb-2 font-medium">Status</th>
@@ -552,13 +550,13 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
                   <th className="pb-2 text-right font-medium">Total RX</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#263247] font-mono tabular-nums">
+              <tbody className="divide-y divide-[#F0EEE9] dark:divide-[#222226] font-mono tabular-nums">
                 {node.interfaces.map((iface) => (
                   <tr key={iface.name}>
-                    <td className="py-2 font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                    <td className="py-2 font-semibold text-[#171717] dark:text-[#F4F4F5]">
                       {iface.name}
                     </td>
-                    <td className="py-2 text-[#64748B] dark:text-[#94A3B8]">
+                    <td className="py-2 text-[#71717A] dark:text-[#A1A1AA]">
                       {iface.speed_mbps >= 1000
                         ? `${iface.speed_mbps / 1000} Gbps`
                         : `${iface.speed_mbps} Mbps`}
@@ -569,10 +567,10 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
                         label={iface.status === 'up' ? 'Link Up' : 'Link Down'}
                       />
                     </td>
-                    <td className="py-2 text-right text-[#0F172A] dark:text-[#F1F5F9]">
+                    <td className="py-2 text-right text-[#171717] dark:text-[#F4F4F5]">
                       {formatBytes(iface.tx_bytes, 2)}
                     </td>
-                    <td className="py-2 text-right text-[#0F172A] dark:text-[#F1F5F9]">
+                    <td className="py-2 text-right text-[#171717] dark:text-[#F4F4F5]">
                       {formatBytes(iface.rx_bytes, 2)}
                     </td>
                   </tr>
@@ -587,14 +585,11 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
       <section aria-label="Historical telemetry charts" className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <HardDrive className="h-4 w-4 text-[#64748B] dark:text-[#94A3B8]" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+            <HardDrive className="h-4 w-4 text-[#71717A] dark:text-[#A1A1AA]" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-[#171717] dark:text-[#F4F4F5]">
               Historical Performance
             </h2>
           </div>
-          <span className="font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
-            Komari /api/records/load
-          </span>
         </div>
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -633,8 +628,8 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
             subtitle="Outbound and inbound transfer rates"
             data={netData}
             series={[
-              { dataKey: 'upload', label: 'Upload', color: primaryColor },
-              { dataKey: 'download', label: 'Download', color: successColor },
+              { dataKey: 'upload', label: 'Upload', color: upColor },
+              { dataKey: 'download', label: 'Download', color: downColor },
             ]}
             hours={rangeHours}
             theme={theme}

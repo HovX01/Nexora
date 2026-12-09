@@ -24,11 +24,11 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
     )}
   >
     <div className="min-w-0">
-      <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] [text-wrap:balance]">
+      <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F4F4F5] [text-wrap:balance]">
         {title}
       </h1>
       {description && (
-        <p className="mt-1 text-sm text-[#64748B] dark:text-[#94A3B8]">{description}</p>
+        <p className="mt-1 text-sm text-[#71717A] dark:text-[#A1A1AA]">{description}</p>
       )}
     </div>
     {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
@@ -40,39 +40,51 @@ interface SearchBarProps {
   onChange: (value: string) => void;
   placeholder?: string;
   ariaLabel?: string;
+  shortcutHint?: string;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
   className?: string;
 }
 
 export const SearchBar: React.FC<SearchBarProps> = ({
   value,
   onChange,
-  placeholder = 'Search servers, IP, region...',
+  placeholder = 'Search',
   ariaLabel = 'Search servers',
+  shortcutHint,
+  inputRef,
   className,
 }) => (
   <div className={cn('relative flex items-center', className)}>
     <Search
-      className="pointer-events-none absolute left-3 h-4 w-4 text-[#64748B] dark:text-[#94A3B8]"
+      className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#A1A1AA] dark:text-[#71717A]"
       aria-hidden="true"
     />
     <input
+      ref={inputRef}
       type="search"
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      className="h-9 w-full rounded-lg border border-[#E2E8F0] dark:border-[#263247] bg-[#FFFFFF] dark:bg-[#1B2638] pl-9 pr-8 text-sm text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] dark:focus:ring-[#6366F1] transition-colors"
+      className="h-9 w-full rounded-lg border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] pl-8.5 pr-8 text-xs sm:text-sm text-[#171717] dark:text-[#F4F4F5] placeholder:text-[#A1A1AA] dark:placeholder:text-[#71717A] hover:border-[#D4D2CC] dark:hover:border-[#3F3F46] focus:outline-none focus:border-[#18181B] dark:focus:border-[#A1A1AA] transition-colors"
     />
-    {value && (
+    {value ? (
       <button
         type="button"
         onClick={() => onChange('')}
         aria-label="Clear search"
-        className="absolute right-2 rounded p-1 text-[#64748B] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9] cursor-pointer"
+        className="absolute right-2 rounded p-1 text-[#71717A] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5] cursor-pointer"
       >
         <X className="h-3.5 w-3.5" />
       </button>
-    )}
+    ) : shortcutHint ? (
+      <kbd
+        aria-hidden="true"
+        className="pointer-events-none absolute right-2.5 hidden sm:inline-flex h-5 min-w-5 items-center justify-center rounded border border-[#E8E6E1] dark:border-[#27272A] bg-[#F7F6F3] dark:bg-[#1D1D22] px-1 font-mono text-[10px] text-[#71717A] dark:text-[#A1A1AA]"
+      >
+        {shortcutHint}
+      </kbd>
+    ) : null}
   </div>
 );
 
@@ -91,9 +103,9 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ theme, onToggle }) => 
     title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
   >
     {theme === 'dark' ? (
-      <Sun className="h-4 w-4 text-[#94A3B8] hover:text-[#F1F5F9]" />
+      <Sun className="h-4 w-4 text-[#A1A1AA] hover:text-[#F4F4F5]" />
     ) : (
-      <Moon className="h-4 w-4 text-[#64748B] hover:text-[#0F172A]" />
+      <Moon className="h-4 w-4 text-[#71717A] hover:text-[#171717]" />
     )}
   </Button>
 );
@@ -117,15 +129,17 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 }) => (
   <div
     className={cn(
-      'flex flex-col items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] dark:border-[#263247] bg-[#FFFFFF]/60 dark:bg-[#151E2D]/60 px-6 py-12 text-center',
+      'flex flex-col items-center justify-center rounded-xl border border-dashed border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF]/70 dark:bg-[#151518]/70 px-6 py-12 text-center',
       className
     )}
   >
-    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#F1F5F9] dark:bg-[#1B2638] text-[#64748B] dark:text-[#94A3B8]">
+    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#F1EFEA] dark:bg-[#1D1D22] text-[#71717A] dark:text-[#A1A1AA]">
       <Icon className="h-5 w-5" aria-hidden="true" />
     </div>
-    <h3 className="mt-4 text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9]">{title}</h3>
-    <p className="mt-1 max-w-sm text-sm text-[#64748B] dark:text-[#94A3B8]">{description}</p>
+    <h3 className="mt-3.5 text-sm font-semibold text-[#171717] dark:text-[#F4F4F5]">{title}</h3>
+    <p className="mt-1 max-w-sm text-xs sm:text-sm text-[#71717A] dark:text-[#A1A1AA]">
+      {description}
+    </p>
     {actionLabel && onAction && (
       <Button type="button" variant="secondary" size="sm" onClick={onAction} className="mt-4">
         {actionLabel}
@@ -167,7 +181,7 @@ export const LoadingSkeleton: React.FC<{
   <div
     style={style}
     className={cn(
-      'animate-pulse rounded-lg bg-[#E2E8F0] dark:bg-[#1B2638]',
+      'animate-pulse rounded-lg bg-[#ECEAE4] dark:bg-[#1D1D22]',
       className
     )}
     aria-hidden="true"

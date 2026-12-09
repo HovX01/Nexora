@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutGrid, List, Server as ServerIcon } from 'lucide-react';
 import type {
+  NodeNetSample,
   ServerOverviewItem,
   ServerSortField,
   ServerStatusFilter,
@@ -23,8 +24,11 @@ import { ServerTable } from './ServerTable';
 
 interface ServerDirectoryProps {
   servers: ServerOverviewItem[];
+  nodeNetHistory?: Record<string, NodeNetSample[]>;
   groups: string[];
   tags: string[];
+  regionCode?: string;
+  onClearRegion?: () => void;
   loading?: boolean;
   showPrivateIp?: boolean;
   showPrice?: boolean;
@@ -37,14 +41,17 @@ interface ServerDirectoryProps {
 
 export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
   servers,
+  nodeNetHistory = {},
   groups,
   tags,
+  regionCode = 'all',
+  onClearRegion,
   loading = false,
   showPrivateIp = false,
   showPrice = true,
   showTags = true,
-  defaultViewMode = 'table',
-  pageSize = 6,
+  defaultViewMode = 'cards',
+  pageSize = 24,
   initialGroup = 'all',
   onSelectServer,
 }) => {
@@ -57,6 +64,33 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
   const [viewMode, setViewMode] = useState<ServerViewMode>(defaultViewMode);
   const [page, setPage] = useState(1);
 
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Press '/' anywhere outside inputs to jump straight into search
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Reset pagination when external region filter changes
+  useEffect(() => {
+    setPage(1);
+  }, [regionCode]);
+
   const filteredServers = useMemo(
     () =>
       filterAndSortServers(servers, {
@@ -64,10 +98,11 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
         status: statusFilter,
         group: groupFilter,
         tag: tagFilter,
+        regionCode,
         sortBy,
         sortDir,
       }),
-    [servers, search, statusFilter, groupFilter, tagFilter, sortBy, sortDir]
+    [servers, search, statusFilter, groupFilter, tagFilter, regionCode, sortBy, sortDir]
   );
 
   const totalPages = Math.max(1, Math.ceil(filteredServers.length / pageSize));
@@ -97,29 +132,32 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
     setStatusFilter('all');
     setGroupFilter('all');
     setTagFilter('all');
+    onClearRegion?.();
     setPage(1);
   };
 
   return (
     <div className="space-y-4">
-      {/* Toolbar — fixed-width dropdown slots keep controls rock-solid on selection */}
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center min-w-0">
+      {/* Clean single-row Toolbar */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5 min-w-0">
           <SearchBar
+            inputRef={searchInputRef}
             value={search}
             onChange={(val) => {
               setSearch(val);
               setPage(1);
             }}
-            placeholder="Search servers, CPU, tags..."
-            className="w-full sm:max-w-[272px]"
+            placeholder="Search"
+            shortcutHint="/"
+            className="w-full sm:w-[230px]"
           />
 
-          {/* Status Segmented Control */}
+          {/* Compact Status Filter */}
           <div
             role="group"
             aria-label="Filter by server status"
-            className="inline-flex items-center rounded-lg border border-[#E2E8F0] dark:border-[#263247] bg-[#F8FAFC] dark:bg-[#101725] p-0.5 self-start sm:self-auto shrink-0"
+            className="inline-flex items-center rounded-lg border border-[#E8E6E1] dark:border-[#27272A] bg-[#F1EFEA] dark:bg-[#151518] p-0.5 shrink-0"
           >
             {(['all', 'online', 'offline'] as const).map((st) => (
               <button
@@ -131,10 +169,10 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
                 }}
                 aria-pressed={statusFilter === st}
                 className={cn(
-                  'rounded-md px-3 py-1.5 text-xs font-medium capitalize transition-colors cursor-pointer whitespace-nowrap',
+                  'rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors cursor-pointer whitespace-nowrap',
                   statusFilter === st
-                    ? 'bg-[#FFFFFF] dark:bg-[#1B2638] text-[#0F172A] dark:text-[#F1F5F9] shadow-xs'
-                    : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                    ? 'bg-[#FFFFFF] dark:bg-[#27272A] text-[#171717] dark:text-[#F4F4F5] shadow-2xs'
+                    : 'text-[#71717A] dark:text-[#A1A1AA] hover:text-[#171717] dark:hover:text-[#F4F4F5]'
                 )}
               >
                 {st}
@@ -146,7 +184,7 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* Group Select */}
           {groups.length > 0 && (
-            <div className="w-[158px] shrink-0">
+            <div className="w-[148px] shrink-0">
               <Select
                 value={groupFilter}
                 onValueChange={(v) => {
@@ -171,7 +209,7 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
 
           {/* Tag Select */}
           {showTags && tags.length > 0 && (
-            <div className="w-[144px] shrink-0">
+            <div className="w-[132px] shrink-0">
               <Select
                 value={tagFilter}
                 onValueChange={(v) => {
@@ -195,7 +233,7 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
           )}
 
           {/* Sort Select */}
-          <div className="w-[144px] shrink-0">
+          <div className="w-[142px] shrink-0">
             <Select
               value={sortBy}
               onValueChange={(v) => {
@@ -208,11 +246,11 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="default">Sort: Fixed</SelectItem>
+                <SelectItem value="default">Default order</SelectItem>
                 <SelectItem value="name">Sort: Name</SelectItem>
                 <SelectItem value="price">Sort: Price</SelectItem>
                 <SelectItem value="cpu">Sort: CPU</SelectItem>
-                <SelectItem value="memory">Sort: Memory</SelectItem>
+                <SelectItem value="memory">Sort: RAM</SelectItem>
                 <SelectItem value="disk">Sort: Disk</SelectItem>
                 <SelectItem value="network">Sort: Network</SelectItem>
                 <SelectItem value="load">Sort: Load</SelectItem>
@@ -221,26 +259,12 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
             </Select>
           </div>
 
-          {/* Desktop View Toggle */}
+          {/* Desktop View Toggle (Grid / Table) */}
           <div
             role="group"
             aria-label="View layout"
-            className="hidden md:inline-flex items-center rounded-lg border border-[#E2E8F0] dark:border-[#263247] bg-[#F8FAFC] dark:bg-[#101725] p-0.5 shrink-0"
+            className="hidden md:inline-flex items-center rounded-lg border border-[#E8E6E1] dark:border-[#27272A] bg-[#F1EFEA] dark:bg-[#151518] p-0.5 shrink-0"
           >
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              aria-label="Table view"
-              aria-pressed={viewMode === 'table'}
-              className={cn(
-                'rounded-md p-1.5 transition-colors cursor-pointer',
-                viewMode === 'table'
-                  ? 'bg-[#FFFFFF] dark:bg-[#1B2638] text-[#0F172A] dark:text-[#F1F5F9] shadow-xs'
-                  : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
-              )}
-            >
-              <List className="h-4 w-4" />
-            </button>
             <button
               type="button"
               onClick={() => setViewMode('cards')}
@@ -249,11 +273,25 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
               className={cn(
                 'rounded-md p-1.5 transition-colors cursor-pointer',
                 viewMode === 'cards'
-                  ? 'bg-[#FFFFFF] dark:bg-[#1B2638] text-[#0F172A] dark:text-[#F1F5F9] shadow-xs'
-                  : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                  ? 'bg-[#FFFFFF] dark:bg-[#27272A] text-[#171717] dark:text-[#F4F4F5] shadow-2xs'
+                  : 'text-[#71717A] dark:text-[#A1A1AA] hover:text-[#171717] dark:hover:text-[#F4F4F5]'
               )}
             >
-              <LayoutGrid className="h-4 w-4" />
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              aria-label="Table view"
+              aria-pressed={viewMode === 'table'}
+              className={cn(
+                'rounded-md p-1.5 transition-colors cursor-pointer',
+                viewMode === 'table'
+                  ? 'bg-[#FFFFFF] dark:bg-[#27272A] text-[#171717] dark:text-[#F4F4F5] shadow-2xs'
+                  : 'text-[#71717A] dark:text-[#A1A1AA] hover:text-[#171717] dark:hover:text-[#F4F4F5]'
+              )}
+            >
+              <List className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -261,9 +299,9 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
 
       {/* Results */}
       {loading ? (
-        <div className="space-y-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#263247] bg-[#FFFFFF] dark:bg-[#151E2D] p-4">
-          {Array.from({ length: 5 }).map((_, idx) => (
-            <LoadingSkeleton key={idx} className="h-11 w-full" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <LoadingSkeleton key={idx} className="h-[252px] rounded-xl" />
           ))}
         </div>
       ) : pagedServers.length === 0 ? (
@@ -292,7 +330,7 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
 
           <div
             className={cn(
-              'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3',
+              'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
               viewMode === 'table' && 'md:hidden'
             )}
           >
@@ -300,6 +338,7 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
               <ServerCard
                 key={item.node.uuid}
                 item={item}
+                netSamples={nodeNetHistory[item.node.uuid] ?? []}
                 showPrivateIp={showPrivateIp}
                 showPrice={showPrice}
                 showTags={showTags}
@@ -310,7 +349,7 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
 
           {/* Pagination footer */}
           {filteredServers.length > pageSize && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 text-xs text-[#71717A] dark:text-[#A1A1AA]">
               <span className="font-mono tabular-nums">
                 Showing {(safePage - 1) * pageSize + 1}–
                 {Math.min(safePage * pageSize, filteredServers.length)} of{' '}

@@ -13,14 +13,14 @@ export const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] dark:border-[#263247] bg-[#FFFFFF] dark:bg-[#1B2638] px-3 py-2 text-xs sm:text-sm text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-[#64748B] hover:border-[#CBD5E1] dark:hover:border-[#334460] data-[state=open]:border-[#4F46E5] dark:data-[state=open]:border-[#6366F1] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/30 dark:focus:ring-[#6366F1]/35 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer whitespace-nowrap transition-colors',
+      'flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] px-3 py-1.5 text-xs text-[#171717] dark:text-[#F4F4F5] placeholder:text-[#71717A] hover:border-[#D4D2CC] dark:hover:border-[#3F3F46] data-[state=open]:border-[#18181B] dark:data-[state=open]:border-[#A1A1AA] focus:outline-none focus:ring-2 focus:ring-[#18181B]/15 dark:focus:ring-[#F4F4F5]/15 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer whitespace-nowrap transition-colors',
       className
     )}
     {...props}
   >
     <span className="min-w-0 flex-1 truncate text-left">{children}</span>
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#64748B] dark:text-[#94A3B8] transition-transform duration-150 [[data-state=open]>&]:rotate-180" />
+      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#71717A] dark:text-[#A1A1AA] transition-transform duration-150 [[data-state=open]>&]:rotate-180" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));
@@ -50,7 +50,7 @@ export const SelectContent = React.forwardRef<
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         className={cn(
-          'z-50 max-h-[min(280px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-[#E2E8F0] dark:border-[#263247] bg-[#FFFFFF] dark:bg-[#151E2D] text-[#0F172A] dark:text-[#F1F5F9] shadow-xl ring-1 ring-black/5 dark:ring-white/5',
+          'z-50 max-h-[min(280px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] text-[#171717] dark:text-[#F4F4F5] shadow-lg ring-1 ring-black/5 dark:ring-white/5',
           className
         )}
         {...props}
@@ -71,14 +71,14 @@ export const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex w-full cursor-pointer select-none items-center rounded-md py-1.5 pl-8 pr-3 text-xs sm:text-sm text-[#0F172A] dark:text-[#F1F5F9] outline-none transition-colors hover:bg-[#F1F5F9] dark:hover:bg-[#1B2638] focus:bg-[#F1F5F9] dark:focus:bg-[#1B2638] data-[state=checked]:font-medium data-[state=checked]:text-[#4F46E5] dark:data-[state=checked]:text-[#818CF8] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      'relative flex w-full cursor-pointer select-none items-center rounded-md py-1.5 pl-8 pr-3 text-xs text-[#171717] dark:text-[#F4F4F5] outline-none transition-colors hover:bg-[#F1EFEA] dark:hover:bg-[#1D1D22] focus:bg-[#F1EFEA] dark:focus:bg-[#1D1D22] data-[state=checked]:font-semibold data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className
     )}
     {...props}
   >
     <span className="absolute left-2.5 flex h-3.5 w-3.5 items-center justify-center">
       <SelectPrimitive.ItemIndicator>
-        <Check className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#6366F1]" />
+        <Check className="h-3.5 w-3.5 text-[#171717] dark:text-[#F4F4F5]" />
       </SelectPrimitive.ItemIndicator>
     </span>
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
