@@ -97,6 +97,41 @@ export function normalizeCurrencyCode(raw?: string): string {
 }
 
 /**
+ * Reference exchange rates to USD (1 unit of currency -> USD) used for computing
+ * the unified `$` fleet total while preserving exact native amounts per currency.
+ */
+export const USD_EXCHANGE_RATES: Record<string, number> = {
+  USD: 1,
+  EUR: 1.08,
+  GBP: 1.27,
+  CNY: 0.138,
+  JPY: 0.0066,
+  HKD: 0.128,
+  TWD: 0.031,
+  CAD: 0.72,
+  AUD: 0.65,
+  SGD: 0.75,
+  INR: 0.0118,
+  RUB: 0.01,
+  KRW: 0.00072,
+  CHF: 1.13,
+  PLN: 0.25,
+  BRL: 0.17,
+  TRY: 0.029,
+  IDR: 0.000063,
+  THB: 0.029,
+  VND: 0.000039,
+  MYR: 0.225,
+};
+
+export function convertToUsd(amount: number, currency?: string): number {
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  const iso = normalizeCurrencyCode(currency);
+  const rate = USD_EXCHANGE_RATES[iso] ?? 1;
+  return amount * rate;
+}
+
+/**
  * Parses Komari node tags cleanly from semicolon/comma-separated strings or arrays,
  * stripping internal Komari tag directives like <TRD:1> or color metadata.
  */
@@ -299,22 +334,37 @@ export function computeFleetExpenseSummary(
     }
   }
 
-  const byCurrency = Array.from(currencyMap.entries())
-    .map(([currency, v]) => ({
-      currency,
-      monthlyTotal: Math.round(v.monthlyRaw * 100) / 100,
-      yearlyTotal: Math.round(v.yearlyRaw * 100) / 100,
-      oneTimeTotal: Math.round(v.oneTimeRaw * 100) / 100,
-      nodeCount: v.nodeCount,
-    }))
-    .sort((a, b) => b.yearlyTotal - a.yearlyTotal || b.nodeCount - a.nodeCount);
+  let totalYearlyUsdRaw = 0;
 
-  const primary = byCurrency[0];
+  const byCurrency = Array.from(currencyMap.entries())
+    .map(([currency, v]) => {
+      totalYearlyUsdRaw += convertToUsd(v.yearlyRaw, currency);
+      return {
+        currency,
+        monthlyTotal: Math.round(v.monthlyRaw * 100) / 100,
+        yearlyTotal: Math.round(v.yearlyRaw * 100) / 100,
+        oneTimeTotal: Math.round(v.oneTimeRaw * 100) / 100,
+        nodeCount: v.nodeCount,
+      };
+    })
+    .sort((a, b) => {
+      if (a.currency === 'USD' && b.currency !== 'USD') return -1;
+      if (b.currency === 'USD' && a.currency !== 'USD') return 1;
+      return (
+        convertToUsd(b.yearlyTotal, b.currency) - convertToUsd(a.yearlyTotal, a.currency) ||
+        b.nodeCount - a.nodeCount
+      );
+    });
+
+  const hasCurrencyConversion = byCurrency.some((c) => c.currency !== 'USD');
+  const yearlyTotalUsd = Math.round(totalYearlyUsdRaw * 100) / 100;
+  const monthlyTotalUsd = Math.round((totalYearlyUsdRaw / 12) * 100) / 100;
 
   return {
-    monthlyTotal: primary ? primary.monthlyTotal : 0,
-    yearlyTotal: primary ? primary.yearlyTotal : 0,
-    currency: primary ? primary.currency : 'USD',
+    monthlyTotal: monthlyTotalUsd,
+    yearlyTotal: yearlyTotalUsd,
+    currency: 'USD',
+    hasCurrencyConversion,
     byCurrency,
     pricedNodesCount,
     freeNodesCount,
@@ -420,7 +470,10 @@ export function mergeNodesWithLive(
     return {
       node,
       parsedTags: parseNodeTags(node.tags),
-      monthlyNormalizedPrice: computeMonthlyNormalizedPrice(node.price, node.billing_cycle),
+      monthlyNormalizedPrice: convertToUsd(
+        computeMonthlyNormalizedPrice(node.price, node.billing_cycle),
+        node.currency
+      ),
       online,
       live,
       cpuPercent,

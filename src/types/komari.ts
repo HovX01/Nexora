@@ -209,6 +209,7 @@ export interface FleetExpenseSummary {
   monthlyTotal: number;
   yearlyTotal: number;
   currency: string;
+  hasCurrencyConversion: boolean;
   byCurrency: CurrencyExpenseBreakdown[];
   pricedNodesCount: number;
   freeNodesCount: number;

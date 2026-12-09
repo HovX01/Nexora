@@ -211,18 +211,25 @@ test('Komari tag parsing, per-node pricing, expiry formatting, and fleet expense
   const summary = computeFleetExpenseSummary(servers);
   assert.equal(summary.monthlyTotal, 30); // 20/mo + (120/yr -> 10/mo)
   assert.equal(summary.yearlyTotal, 360);
+  assert.equal(summary.currency, 'USD');
+  assert.equal(summary.hasCurrencyConversion, false);
   assert.equal(summary.byCurrency.length, 1);
   assert.equal(summary.pricedNodesCount, 2);
   assert.equal(summary.freeNodesCount, 1);
 
-  // Mixed currency ($ + €) with semi-annual and yearly plans must NEVER be summed 1:1
+  // Mixed currency ($ + €) converts accurately to unified $ USD total while preserving native breakdown
   const mixedNodes: KomariNode[] = [
     { ...mockNodes[0], uuid: 'm1', price: 120, billing_cycle: 365, currency: '$' }, // $10/mo, $120/yr
     { ...mockNodes[1], uuid: 'm2', price: 60, billing_cycle: 180, currency: '€' }, // €10/mo, €120/yr
     { ...mockNodes[1], uuid: 'm3', price: 15, billing_cycle: 30, currency: '€' }, // €15/mo, €180/yr
   ];
   const mixedSummary = computeFleetExpenseSummary(mergeNodesWithLive(mixedNodes, [], {}));
+  assert.equal(mixedSummary.currency, 'USD');
+  assert.equal(mixedSummary.hasCurrencyConversion, true);
+  assert.equal(mixedSummary.monthlyTotal, 37); // $10 + (€25 * 1.08 = $27) = $37.00/mo
+  assert.equal(mixedSummary.yearlyTotal, 444); // $120 + (€300 * 1.08 = $324) = $444.00/yr
   assert.equal(mixedSummary.byCurrency.length, 2);
+  assert.equal(mixedSummary.byCurrency[0].currency, 'USD'); // USD sorted first
   const eurEntry = mixedSummary.byCurrency.find((c) => c.currency === 'EUR');
   const usdEntry = mixedSummary.byCurrency.find((c) => c.currency === 'USD');
   assert.ok(eurEntry && usdEntry);
