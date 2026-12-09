@@ -12,7 +12,8 @@ interface ExpenseSummaryProps {
 
 /**
  * Displays two aggregate VPS expense cards (Total Monthly Cost and Total Yearly Cost)
- * derived directly from original Komari node price and billing_cycle metadata.
+ * derived directly from original Komari node price, currency, and billing_cycle metadata.
+ * Groups totals accurately per currency so USD, EUR, etc. are never blindly mixed 1:1.
  * Strictly restricted to authenticated Komari administrators; hidden from guests.
  */
 export const ExpenseSummary: React.FC<ExpenseSummaryProps> = React.memo(
@@ -23,12 +24,20 @@ export const ExpenseSummary: React.FC<ExpenseSummaryProps> = React.memo(
       return null;
     }
 
-    const monthlyFormatted = formatCurrencyValue(summary.monthlyTotal, summary.currency);
-    const yearlyFormatted = formatCurrencyValue(summary.yearlyTotal, summary.currency);
+    const currencies = summary.byCurrency;
+    const isMultiCurrency = currencies.length > 1;
+    const currencyLabels = currencies
+      .map((c) => `${c.nodeCount} ${c.currency}`)
+      .join(' · ');
+
     const breakdownNote =
       summary.freeNodesCount > 0
         ? `${summary.pricedNodesCount} paid · ${summary.freeNodesCount} free`
         : `${summary.pricedNodesCount} paid VPS nodes`;
+
+    const oneTimeNotes = currencies
+      .filter((c) => c.oneTimeTotal > 0)
+      .map((c) => formatCurrencyValue(c.oneTimeTotal, c.currency));
 
     return (
       <section aria-label="VPS Expense Summary" data-testid="vps-expense-summary">
@@ -43,7 +52,8 @@ export const ExpenseSummary: React.FC<ExpenseSummaryProps> = React.memo(
             </span>
           </div>
           <span className="font-mono text-xs tabular-nums text-[#64748B] dark:text-[#94A3B8]">
-            {breakdownNote} · {summary.currency}
+            {breakdownNote}
+            {currencyLabels ? ` · ${currencyLabels}` : ''}
           </span>
         </div>
 
@@ -65,16 +75,49 @@ export const ExpenseSummary: React.FC<ExpenseSummaryProps> = React.memo(
                 aria-hidden="true"
               />
             </div>
-            <div className="mt-2.5 flex items-baseline gap-1.5">
-              <span className="font-mono text-2xl font-semibold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
-                {monthlyFormatted}
-              </span>
-              <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
-                / month
-              </span>
-            </div>
+
+            {isMultiCurrency ? (
+              <div className="mt-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
+                {currencies.map((entry, idx) => (
+                  <React.Fragment key={entry.currency}>
+                    {idx > 0 && (
+                      <span
+                        className="font-mono text-base font-normal text-[#94A3B8] dark:text-[#475569]"
+                        aria-hidden="true"
+                      >
+                        +
+                      </span>
+                    )}
+                    <div className="flex items-baseline gap-1">
+                      <span className="font-mono text-2xl font-semibold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
+                        {formatCurrencyValue(entry.monthlyTotal, entry.currency)}
+                      </span>
+                      <span className="font-mono text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                        {entry.currency}
+                      </span>
+                    </div>
+                  </React.Fragment>
+                ))}
+                <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
+                  / month
+                </span>
+              </div>
+            ) : (
+              <div className="mt-2.5 flex items-baseline gap-1.5">
+                <span className="font-mono text-2xl font-semibold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
+                  {formatCurrencyValue(summary.monthlyTotal, summary.currency)}
+                </span>
+                <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
+                  / month
+                </span>
+              </div>
+            )}
+
             <p className="mt-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
-              Normalized monthly total across all Komari nodes
+              {isMultiCurrency
+                ? 'Normalized monthly recurring cost grouped by currency'
+                : 'Normalized monthly recurring cost across all Komari nodes'}
+              {oneTimeNotes.length > 0 ? ` · Excl. ${oneTimeNotes.join(' + ')} one-time` : ''}
             </p>
           </motion.div>
 
@@ -95,16 +138,48 @@ export const ExpenseSummary: React.FC<ExpenseSummaryProps> = React.memo(
                 aria-hidden="true"
               />
             </div>
-            <div className="mt-2.5 flex items-baseline gap-1.5">
-              <span className="font-mono text-2xl font-semibold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
-                {yearlyFormatted}
-              </span>
-              <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
-                / year
-              </span>
-            </div>
+
+            {isMultiCurrency ? (
+              <div className="mt-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
+                {currencies.map((entry, idx) => (
+                  <React.Fragment key={entry.currency}>
+                    {idx > 0 && (
+                      <span
+                        className="font-mono text-base font-normal text-[#94A3B8] dark:text-[#475569]"
+                        aria-hidden="true"
+                      >
+                        +
+                      </span>
+                    )}
+                    <div className="flex items-baseline gap-1">
+                      <span className="font-mono text-2xl font-semibold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
+                        {formatCurrencyValue(entry.yearlyTotal, entry.currency)}
+                      </span>
+                      <span className="font-mono text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                        {entry.currency}
+                      </span>
+                    </div>
+                  </React.Fragment>
+                ))}
+                <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
+                  / year
+                </span>
+              </div>
+            ) : (
+              <div className="mt-2.5 flex items-baseline gap-1.5">
+                <span className="font-mono text-2xl font-semibold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
+                  {formatCurrencyValue(summary.yearlyTotal, summary.currency)}
+                </span>
+                <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
+                  / year
+                </span>
+              </div>
+            )}
+
             <p className="mt-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
-              Annualized total across all Komari nodes
+              {isMultiCurrency
+                ? 'Annualized recurring cost grouped by currency'
+                : 'Annualized recurring cost across all Komari nodes'}
             </p>
           </motion.div>
         </div>

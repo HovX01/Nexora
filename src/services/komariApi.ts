@@ -102,6 +102,58 @@ export function getKomariClientsWsUrl(): string {
 }
 
 /**
+ * Normalizes a stock Komari `/api/records/load` record, computing `ram_percent` and
+ * `disk_percent` when the backend only provides raw byte counts (`ram`, `ram_total`, `disk`, `disk_total`).
+ */
+export function normalizeLoadHistoryRecord(
+  raw: Record<string, unknown>,
+  fallbacks?: { memTotal?: number; diskTotal?: number }
+): LoadHistoryRecord | null {
+  const time =
+    typeof raw.time === 'string' && raw.time
+      ? raw.time
+      : typeof raw.updated_at === 'string' && raw.updated_at
+        ? raw.updated_at
+        : '';
+  if (!time) return null;
+
+  const cpu = Number(raw.cpu) || 0;
+  const ram = Number(raw.ram) || 0;
+  const ramTotal = Number(raw.ram_total) || fallbacks?.memTotal || 0;
+  const ramPercent =
+    typeof raw.ram_percent === 'number' && Number.isFinite(raw.ram_percent)
+      ? raw.ram_percent
+      : ramTotal > 0
+        ? Math.min(100, Math.max(0, (ram / ramTotal) * 100))
+        : 0;
+
+  const disk = Number(raw.disk) || 0;
+  const diskTotal = Number(raw.disk_total) || fallbacks?.diskTotal || 0;
+  const diskPercent =
+    typeof raw.disk_percent === 'number' && Number.isFinite(raw.disk_percent)
+      ? raw.disk_percent
+      : diskTotal > 0
+        ? Math.min(100, Math.max(0, (disk / diskTotal) * 100))
+        : 0;
+
+  return {
+    time,
+    cpu: Number(cpu.toFixed(1)),
+    ram,
+    ram_total: ramTotal,
+    ram_percent: Number(ramPercent.toFixed(1)),
+    swap: Number(raw.swap) || 0,
+    disk,
+    disk_total: diskTotal,
+    disk_percent: Number(diskPercent.toFixed(1)),
+    load: Number(raw.load) || 0,
+    net_in: Number(raw.net_in) || 0,
+    net_out: Number(raw.net_out) || 0,
+    connections: Number(raw.connections) || 0,
+  };
+}
+
+/**
  * Pure read-only client targeting stock, unmodified Komari endpoints.
  */
 export const komariApi = {
@@ -136,13 +188,28 @@ export const komariApi = {
 
   async getLoadHistory(
     uuid: string,
-    hours: TimeRangeHours
+    hours: TimeRangeHours,
+    fallbacks?: { memTotal?: number; diskTotal?: number }
   ): Promise<LoadHistoryRecord[]> {
     const params = new URLSearchParams({ uuid, hours: String(hours) });
-    const res = await requestJson<KomariApiResponse<{ records: LoadHistoryRecord[] }>>(
-      `/api/records/load?${params.toString()}`
-    );
-    return Array.isArray(res.data?.records) ? res.data.records : [];
+    const res = await requestJson<
+      KomariApiResponse<{ records?: Record<string, unknown>[] } | Record<string, unknown>[]>
+    >(`/api/records/load?${params.toString()}`);
+
+    const rawRecords = Array.isArray(res.data)
+      ? res.data
+      : Array.isArray(res.data?.records)
+        ? res.data.records
+        : [];
+
+    const normalized: LoadHistoryRecord[] = [];
+    for (const item of rawRecords) {
+      if (item && typeof item === 'object') {
+        const record = normalizeLoadHistoryRecord(item, fallbacks);
+        if (record) normalized.push(record);
+      }
+    }
+    return normalized;
   },
 
   async getPingHistory(uuid: string, hours: TimeRangeHours): Promise<PingRecord[]> {

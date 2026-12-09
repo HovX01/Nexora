@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  aggregateFleetLoadHistory,
   canViewExpenseSummary,
   computeFleetExpenseSummary,
   computeFleetStats,
   computeMonthlyNormalizedPrice,
+  computeYearlyNormalizedPrice,
   deriveTelemetryAlerts,
   extractUniqueGroups,
   extractUniqueTags,
   filterAndSortServers,
+  formatBillingCycleShort,
   formatBytes,
   formatCurrencyValue,
   formatExpirationInfo,
@@ -22,7 +25,7 @@ import {
   parseNodeTags,
 } from './telemetry';
 import type { KomariLiveMetrics, KomariNode } from '../types/komari';
-import { parseKomariLivePayload } from '../services/komariApi';
+import { normalizeLoadHistoryRecord, parseKomariLivePayload } from '../services/komariApi';
 
 const GB = 1024 * 1024 * 1024;
 
@@ -167,13 +170,30 @@ test('Komari tag parsing, per-node pricing, expiry formatting, and fleet expense
   assert.deepEqual(parseNodeTags(['apac', 'cdn-edge']), ['apac', 'cdn-edge']);
 
   assert.equal(computeMonthlyNormalizedPrice(20, 30), 20);
+  assert.equal(computeYearlyNormalizedPrice(20, 30), 240);
   assert.equal(computeMonthlyNormalizedPrice(120, 365), 10);
+  assert.equal(computeYearlyNormalizedPrice(120, 365), 120);
   assert.equal(computeMonthlyNormalizedPrice(90, 90), 30);
+  assert.equal(computeYearlyNormalizedPrice(90, 90), 360);
+  assert.equal(computeMonthlyNormalizedPrice(60, 180), 10);
+  assert.equal(computeYearlyNormalizedPrice(60, 180), 120);
+  assert.equal(computeMonthlyNormalizedPrice(240, 730), 10);
+  assert.equal(computeYearlyNormalizedPrice(240, 730), 120);
+  assert.equal(computeMonthlyNormalizedPrice(360, 1095), 10);
+  assert.equal(computeYearlyNormalizedPrice(360, 1095), 120);
   assert.equal(computeMonthlyNormalizedPrice(0, -1), 0);
+  assert.equal(formatBillingCycleShort(180), '/6mo');
+  assert.equal(formatBillingCycleShort(730), '/2yr');
+  assert.equal(formatBillingCycleShort(1095), '/3yr');
 
   assert.deepEqual(formatNodePriceDisplay(24.5, '$', 30), {
     main: '$24.50',
     cycle: '/mo',
+    isFree: false,
+  });
+  assert.deepEqual(formatNodePriceDisplay(60, '€', 180), {
+    main: '€60.00',
+    cycle: '/6mo',
     isFree: false,
   });
   assert.deepEqual(formatNodePriceDisplay(0, 'USD', -1), {
@@ -191,8 +211,25 @@ test('Komari tag parsing, per-node pricing, expiry formatting, and fleet expense
   const summary = computeFleetExpenseSummary(servers);
   assert.equal(summary.monthlyTotal, 30); // 20/mo + (120/yr -> 10/mo)
   assert.equal(summary.yearlyTotal, 360);
+  assert.equal(summary.byCurrency.length, 1);
   assert.equal(summary.pricedNodesCount, 2);
   assert.equal(summary.freeNodesCount, 1);
+
+  // Mixed currency ($ + €) with semi-annual and yearly plans must NEVER be summed 1:1
+  const mixedNodes: KomariNode[] = [
+    { ...mockNodes[0], uuid: 'm1', price: 120, billing_cycle: 365, currency: '$' }, // $10/mo, $120/yr
+    { ...mockNodes[1], uuid: 'm2', price: 60, billing_cycle: 180, currency: '€' }, // €10/mo, €120/yr
+    { ...mockNodes[1], uuid: 'm3', price: 15, billing_cycle: 30, currency: '€' }, // €15/mo, €180/yr
+  ];
+  const mixedSummary = computeFleetExpenseSummary(mergeNodesWithLive(mixedNodes, [], {}));
+  assert.equal(mixedSummary.byCurrency.length, 2);
+  const eurEntry = mixedSummary.byCurrency.find((c) => c.currency === 'EUR');
+  const usdEntry = mixedSummary.byCurrency.find((c) => c.currency === 'USD');
+  assert.ok(eurEntry && usdEntry);
+  assert.equal(eurEntry.monthlyTotal, 25); // 10 + 15
+  assert.equal(eurEntry.yearlyTotal, 300); // 120 + 180
+  assert.equal(usdEntry.monthlyTotal, 10);
+  assert.equal(usdEntry.yearlyTotal, 120);
   assert.deepEqual(extractUniqueTags(servers), [
     'eu-central',
     'eu-north',
@@ -297,4 +334,44 @@ test('parseKomariLivePayload normalizes stock Komari WebSocket /api/clients enve
   assert.equal(parsed.data.n1.cpu.usage, 30);
   assert.ok(parsed.server_time.length > 0);
   assert.equal(parseKomariLivePayload({ status: 'success', data: {} }), null);
+});
+
+test('normalizeLoadHistoryRecord and aggregateFleetLoadHistory handle stock Komari records', () => {
+  const recA = normalizeLoadHistoryRecord(
+    {
+      time: '2026-12-08T10:02:00.000Z',
+      cpu: 40,
+      ram: 8 * GB,
+      ram_total: 16 * GB,
+      disk: 50 * GB,
+      net_in: 10 * 1024 * 1024,
+      net_out: 4 * 1024 * 1024,
+      load: 1.5,
+    },
+    { diskTotal: 100 * GB }
+  );
+  const recB = normalizeLoadHistoryRecord(
+    {
+      time: '2026-12-08T10:03:00.000Z',
+      cpu: 60,
+      ram: 24 * GB,
+      ram_total: 32 * GB,
+      disk: 80 * GB,
+      disk_total: 200 * GB,
+      net_in: 20 * 1024 * 1024,
+      net_out: 6 * 1024 * 1024,
+      load: 2.5,
+    }
+  );
+  assert.ok(recA && recB);
+  assert.equal(recA.ram_percent, 50);
+  assert.equal(recA.disk_percent, 50);
+  assert.equal(recB.ram_percent, 75);
+
+  const fleet = aggregateFleetLoadHistory([[recA], [recB]], 24);
+  assert.equal(fleet.length, 1);
+  assert.equal(fleet[0].cpu, 50); // average of 40 and 60
+  assert.equal(fleet[0].ram_percent, 66.7); // (8+24)/(16+32) = 32/48
+  assert.equal(fleet[0].net_in, 30 * 1024 * 1024); // summed across nodes
+  assert.equal(fleet[0].net_out, 10 * 1024 * 1024);
 });

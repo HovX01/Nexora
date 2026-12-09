@@ -19,7 +19,12 @@ import type {
   ThemeMode,
   TimeRangeHours,
 } from '../types/komari';
-import { formatBytes, formatPercent, formatSpeed } from '../utils/telemetry';
+import {
+  aggregateFleetLoadHistory,
+  formatBytes,
+  formatPercent,
+  formatSpeed,
+} from '../utils/telemetry';
 import { MonitoringChart } from '../components/charts/MonitoringChart';
 import { TimeRangeSelector } from '../components/charts/TimeRangeSelector';
 import { ExpenseSummary } from '../components/dashboard/ExpenseSummary';
@@ -58,46 +63,118 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 }) => {
   const [rangeHours, setRangeHours] = useState<TimeRangeHours>(24);
   const [history, setHistory] = useState<LoadHistoryRecord[]>([]);
+  const [liveFallback, setLiveFallback] = useState<LoadHistoryRecord[]>([]);
   const [historyLoading, setHistoryLoading] = useState<boolean>(true);
   const [historyError, setHistoryError] = useState<string | null>(null);
 
-  const loadFleetHistory = React.useCallback(async (hours: TimeRangeHours) => {
-    setHistoryLoading(true);
-    setHistoryError(null);
-    try {
-      const records = await komariApi.getLoadHistory('fleet', hours);
-      setHistory(records);
-    } catch (err) {
-      setHistoryError(
-        err instanceof Error ? err.message : 'Unable to load historical fleet metrics.'
-      );
-    } finally {
-      setHistoryLoading(false);
-    }
-  }, []);
+  // Keep a stable list of node specs so 3s live metric updates don't re-trigger historical API calls
+  const nodeSpecs = React.useMemo(
+    () =>
+      servers.slice(0, 16).map((s) => ({
+        uuid: s.node.uuid,
+        memTotal: s.node.mem_total,
+        diskTotal: s.node.disk_total,
+      })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [servers.map((s) => s.node.uuid).join(',')]
+  );
+
+  // Rolling live telemetry buffer ensures charts still show live trends even if historical DB is empty
+  useEffect(() => {
+    if (fleetStats.onlineServers <= 0) return;
+    const sample: LoadHistoryRecord = {
+      time: new Date().toISOString(),
+      cpu: Number(fleetStats.avgCpuPercent.toFixed(1)),
+      ram: Math.round(fleetStats.totalMemUsed),
+      ram_total: Math.round(fleetStats.totalMemCapacity),
+      ram_percent: Number(fleetStats.memPercent.toFixed(1)),
+      swap: 0,
+      disk: Math.round(fleetStats.totalDiskUsed),
+      disk_total: Math.round(fleetStats.totalDiskCapacity),
+      disk_percent: Number(fleetStats.diskPercent.toFixed(1)),
+      load: Number(fleetStats.avgLoad1.toFixed(2)),
+      net_in: Math.round(fleetStats.totalNetDownSpeed),
+      net_out: Math.round(fleetStats.totalNetUpSpeed),
+      connections: 0,
+    };
+    setLiveFallback((prev) => [...prev.slice(-39), sample]);
+  }, [
+    fleetStats.onlineServers,
+    fleetStats.avgCpuPercent,
+    fleetStats.memPercent,
+    fleetStats.totalNetUpSpeed,
+    fleetStats.totalNetDownSpeed,
+    fleetStats.totalMemUsed,
+    fleetStats.totalMemCapacity,
+    fleetStats.totalDiskUsed,
+    fleetStats.totalDiskCapacity,
+    fleetStats.diskPercent,
+    fleetStats.avgLoad1,
+  ]);
+
+  const loadFleetHistory = React.useCallback(
+    async (hours: TimeRangeHours) => {
+      if (nodeSpecs.length === 0) {
+        setHistoryLoading(loading);
+        return;
+      }
+
+      setHistoryLoading(true);
+      setHistoryError(null);
+      try {
+        // Query stock Komari's real per-node `/api/records/load?uuid=<uuid>&hours=<hours>` endpoint
+        const settled = await Promise.allSettled(
+          nodeSpecs.map((spec) =>
+            komariApi.getLoadHistory(spec.uuid, hours, {
+              memTotal: spec.memTotal,
+              diskTotal: spec.diskTotal,
+            })
+          )
+        );
+        const seriesList = settled
+          .filter(
+            (r): r is PromiseFulfilledResult<LoadHistoryRecord[]> =>
+              r.status === 'fulfilled' && r.value.length > 0
+          )
+          .map((r) => r.value);
+
+        const aggregated = aggregateFleetLoadHistory(seriesList, hours);
+        setHistory(aggregated);
+      } catch (err) {
+        setHistoryError(
+          err instanceof Error ? err.message : 'Unable to load historical fleet metrics.'
+        );
+      } finally {
+        setHistoryLoading(false);
+      }
+    },
+    [nodeSpecs, loading]
+  );
 
   useEffect(() => {
     void loadFleetHistory(rangeHours);
   }, [rangeHours, loadFleetHistory]);
 
+  const effectiveHistory = history.length > 0 ? history : liveFallback;
+
   const resourceChartData = React.useMemo(
     () =>
-      history.map((r) => ({
+      effectiveHistory.map((r) => ({
         time: r.time,
         cpu: r.cpu,
         memory: r.ram_percent,
       })),
-    [history]
+    [effectiveHistory]
   );
 
   const networkChartData = React.useMemo(
     () =>
-      history.map((r) => ({
+      effectiveHistory.map((r) => ({
         time: r.time,
         upload: Number((r.net_out / (1024 * 1024)).toFixed(2)),
         download: Number((r.net_in / (1024 * 1024)).toFixed(2)),
       })),
-    [history]
+    [effectiveHistory]
   );
 
   return (

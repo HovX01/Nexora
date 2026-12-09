@@ -197,10 +197,19 @@ export interface ServerOverviewItem {
 /**
  * Aggregate VPS expense totals calculated directly from Komari node pricing.
  */
+export interface CurrencyExpenseBreakdown {
+  currency: string;
+  monthlyTotal: number;
+  yearlyTotal: number;
+  oneTimeTotal: number;
+  nodeCount: number;
+}
+
 export interface FleetExpenseSummary {
   monthlyTotal: number;
   yearlyTotal: number;
   currency: string;
+  byCurrency: CurrencyExpenseBreakdown[];
   pricedNodesCount: number;
   freeNodesCount: number;
 }

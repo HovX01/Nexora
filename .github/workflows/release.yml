@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release version tag (e.g. v1.0.0)'
+        description: 'Release version tag (e.g. v1.0.1)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.0.1'
         type: string
 
 permissions:
@@ -27,6 +27,33 @@ jobs:
         with:
           node-version: 22
 
+      - name: Resolve release tag & version
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Sync komari-theme.json version & repository URL
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+          REPO_URL: https://github.com/${{ github.repository }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("komari-theme.json", "utf8"));
+            cfg.version = process.env.RELEASE_VERSION;
+            cfg.url = process.env.REPO_URL;
+            fs.writeFileSync("komari-theme.json", JSON.stringify(cfg, null, 2) + "\n");
+            console.log("Updated komari-theme.json:", { version: cfg.version, url: cfg.url });
+          '
+
       - name: Install dependencies
         run: npm install
 
@@ -42,17 +69,6 @@ jobs:
           fi
           zip -r nexora-komari-theme.zip $FILES
           unzip -l nexora-komari-theme.zip
-
-      - name: Resolve release tag
-        id: meta
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
-          else
-            TAG="${GITHUB_REF_NAME}"
-          fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

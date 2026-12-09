@@ -68,7 +68,10 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
       setLoadingHistory(true);
       setHistoryError(null);
       try {
-        const res = await komariApi.getLoadHistory(node.uuid, hours);
+        const res = await komariApi.getLoadHistory(node.uuid, hours, {
+          memTotal: node.mem_total,
+          diskTotal: node.disk_total,
+        });
         setRecords(res);
       } catch (err) {
         setHistoryError(
@@ -78,7 +81,7 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
         setLoadingHistory(false);
       }
     },
-    [node.uuid]
+    [node.uuid, node.mem_total, node.disk_total]
   );
 
   useEffect(() => {
