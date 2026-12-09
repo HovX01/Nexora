@@ -1,0 +1,138 @@
+import React, { useCallback, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Toaster, toast } from 'sonner';
+import { Topbar } from './components/layout/Topbar';
+import { ErrorBanner } from './components/ui/FeedbackStates';
+import { useKomariData } from './hooks/useKomariData';
+import { useTheme } from './hooks/useTheme';
+import { OverviewPage } from './pages/OverviewPage';
+import { ServerDetailsPage } from './pages/ServerDetailsPage';
+import { canViewExpenseSummary } from './utils/telemetry';
+
+export default function App() {
+  const {
+    publicSettings,
+    me,
+    servers,
+    fleetStats,
+    expenseSummary,
+    groups,
+    tags,
+    loading,
+    refreshing,
+    error,
+    reloadAll,
+  } = useKomariData();
+
+  const { theme, toggleTheme } = useTheme('dark');
+
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const [selectedServerUuid, setSelectedServerUuid] = useState<string | null>(null);
+
+  const handleBackToOverview = useCallback(() => {
+    setSelectedServerUuid(null);
+    scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const handleSelectServer = useCallback((uuid: string) => {
+    setSelectedServerUuid(uuid);
+    scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleRefresh = useCallback(async () => {
+    await reloadAll(false);
+    toast.success('Monitoring data refreshed');
+  }, [reloadAll]);
+
+  const selectedServer = selectedServerUuid
+    ? servers.find((s) => s.node.uuid === selectedServerUuid) ?? null
+    : null;
+
+  const supportedRanges = publicSettings?.supported_time_ranges ?? [1, 6, 24, 168, 720];
+  const tagline = publicSettings?.theme_settings?.brandTagline ?? 'Infrastructure at a Glance.';
+  const defaultViewMode = publicSettings?.theme_settings?.defaultServerView ?? 'table';
+  const isAdmin = canViewExpenseSummary(me);
+  const showPrivateIp = isAdmin;
+
+  const viewKey = selectedServer ? `server-${selectedServer.node.uuid}` : 'overview';
+
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#F8FAFC] dark:bg-[#0B0F19] text-[#0F172A] dark:text-[#F1F5F9]">
+      <Topbar
+        tagline={tagline}
+        selectedServerName={selectedServer?.node.name ?? null}
+        onBackToOverview={handleBackToOverview}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onRefresh={() => void handleRefresh()}
+        refreshing={refreshing}
+        me={me}
+        isAdmin={isAdmin}
+      />
+
+      <div
+        ref={scrollContainerRef}
+        className="flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]"
+      >
+        <main className="mx-auto w-full max-w-[1440px] px-4 py-6 lg:px-6">
+          {error && (
+            <ErrorBanner
+              message={error}
+              onRetry={() => void reloadAll(false)}
+              className="mb-6"
+            />
+          )}
+
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={viewKey}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {selectedServer ? (
+                <ServerDetailsPage
+                  server={selectedServer}
+                  theme={theme}
+                  showPrivateIp={showPrivateIp}
+                  showPrice
+                  showTags
+                  supportedRanges={supportedRanges}
+                  onBack={handleBackToOverview}
+                />
+              ) : (
+                <OverviewPage
+                  servers={servers}
+                  groups={groups}
+                  tags={tags}
+                  fleetStats={fleetStats}
+                  expenseSummary={expenseSummary}
+                  loading={loading}
+                  theme={theme}
+                  isAdmin={isAdmin}
+                  showPrivateIp={showPrivateIp}
+                  supportedRanges={supportedRanges}
+                  defaultViewMode={defaultViewMode}
+                  onSelectServer={handleSelectServer}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
+
+      <Toaster
+        theme={theme}
+        position="bottom-right"
+        toastOptions={{
+          style: {
+            background: theme === 'dark' ? '#151E2D' : '#FFFFFF',
+            border: theme === 'dark' ? '1px solid #263247' : '1px solid #E2E8F0',
+            color: theme === 'dark' ? '#F1F5F9' : '#0F172A',
+          },
+        }}
+      />
+    </div>
+  );
+}

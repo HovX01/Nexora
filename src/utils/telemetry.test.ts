@@ -1,0 +1,268 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  canViewExpenseSummary,
+  computeFleetExpenseSummary,
+  computeFleetStats,
+  computeMonthlyNormalizedPrice,
+  deriveTelemetryAlerts,
+  extractUniqueGroups,
+  extractUniqueTags,
+  filterAndSortServers,
+  formatBytes,
+  formatCurrencyValue,
+  formatExpirationInfo,
+  formatNodePriceDisplay,
+  formatPercent,
+  formatRelativeHeartbeat,
+  formatShortCpuName,
+  formatSpeed,
+  formatUptime,
+  mergeNodesWithLive,
+  parseNodeTags,
+} from './telemetry';
+import type { KomariLiveMetrics, KomariNode } from '../types/komari';
+
+const GB = 1024 * 1024 * 1024;
+
+const mockNodes: KomariNode[] = [
+  {
+    uuid: 'n1',
+    name: 'prod-fra-01',
+    hostname: 'fra01.internal',
+    cpu_name: 'AMD EPYC',
+    virtualization: 'KVM',
+    arch: 'x86_64',
+    cpu_cores: 8,
+    os: 'Ubuntu 24.04',
+    kernel_version: '6.8.0',
+    gpu_name: 'None',
+    region: 'Frankfurt, DE',
+    country_code: 'DE',
+    mem_total: 16 * GB,
+    swap_total: 4 * GB,
+    disk_total: 200 * GB,
+    group: 'Core Production',
+    tags: 'eu-central;nvme;<TRD:1>',
+    public_remark: '',
+    weight: 100,
+    price: 20,
+    billing_cycle: 30,
+    currency: '$',
+    expired_at: '2026-12-20T00:00:00.000Z',
+    auto_renewal: true,
+    ipv4: '185.204.42.18',
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-12-08T05:50:00.000Z',
+  },
+  {
+    uuid: 'n2',
+    name: 'ci-hel-01',
+    hostname: 'hel01.internal',
+    cpu_name: 'AMD Ryzen 9',
+    virtualization: 'KVM',
+    arch: 'x86_64',
+    cpu_cores: 12,
+    os: 'Ubuntu 22.04',
+    kernel_version: '6.5.0',
+    gpu_name: 'None',
+    region: 'Helsinki, FI',
+    country_code: 'FI',
+    mem_total: 32 * GB,
+    swap_total: 4 * GB,
+    disk_total: 500 * GB,
+    group: 'Build & CI',
+    tags: ['eu-north', 'runners'],
+    public_remark: '',
+    weight: 80,
+    price: 120,
+    billing_cycle: 365,
+    currency: 'USD',
+    expired_at: '2026-12-12T00:00:00.000Z',
+    auto_renewal: false,
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-12-08T05:50:00.000Z',
+  },
+  {
+    uuid: 'n3',
+    name: 'edge-sao-01',
+    hostname: 'sao01.internal',
+    cpu_name: 'Intel Xeon',
+    virtualization: 'KVM',
+    arch: 'x86_64',
+    cpu_cores: 2,
+    os: 'Debian 12',
+    kernel_version: '6.1.0',
+    gpu_name: 'None',
+    region: 'São Paulo, BR',
+    country_code: 'BR',
+    mem_total: 4 * GB,
+    swap_total: 1 * GB,
+    disk_total: 60 * GB,
+    group: 'Edge PoPs',
+    tags: 'sa-east;free-tier',
+    public_remark: '',
+    weight: 60,
+    price: 0,
+    billing_cycle: -1,
+    currency: 'USD',
+    expired_at: null,
+    auto_renewal: false,
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-12-08T05:20:00.000Z',
+  },
+];
+
+const mockLive: Record<string, KomariLiveMetrics> = {
+  n1: {
+    uuid: 'n1',
+    cpu: { usage: 30 },
+    ram: { total: 16 * GB, used: 8 * GB },
+    swap: { total: 4 * GB, used: 0 },
+    load: { load1: 1.5, load5: 1.2, load15: 1.0 },
+    disk: { total: 200 * GB, used: 80 * GB },
+    network: { up: 1024 * 1024, down: 2 * 1024 * 1024, totalUp: 10 * GB, totalDown: 20 * GB },
+    connections: { tcp: 100, udp: 10 },
+    uptime: 90000,
+    process: 120,
+    updated_at: '2026-12-08T05:54:00.000Z',
+  },
+  n2: {
+    uuid: 'n2',
+    cpu: { usage: 90 },
+    ram: { total: 32 * GB, used: 28 * GB },
+    swap: { total: 4 * GB, used: 1 * GB },
+    load: { load1: 6.5, load5: 5.5, load15: 4.5 },
+    disk: { total: 500 * GB, used: 420 * GB },
+    network: { up: 3 * 1024 * 1024, down: 4 * 1024 * 1024, totalUp: 5 * GB, totalDown: 8 * GB },
+    connections: { tcp: 200, udp: 20 },
+    uptime: 3600,
+    process: 200,
+    updated_at: '2026-12-08T05:54:00.000Z',
+  },
+};
+
+test('formatting helpers handle bytes, speeds, uptime, percent, heartbeat, and currencies', () => {
+  assert.equal(formatBytes(0), '0 B');
+  assert.equal(formatBytes(1024), '1.0 KB');
+  assert.equal(formatBytes(2 * GB, 1), '2.0 GB');
+  assert.equal(formatSpeed(1024 * 1024), '1.0 MB/s');
+  assert.equal(formatPercent(45.67, 1), '45.7%');
+  assert.equal(formatPercent(150, 1), '100.0%');
+  assert.equal(formatUptime(0), 'Offline');
+  assert.equal(formatUptime(90000), '1d 1h');
+  assert.equal(formatCurrencyValue(125, 'USD'), '$125.00');
+  assert.equal(formatCurrencyValue(1500.5, '€'), '€1,500.50');
+  assert.equal(formatCurrencyValue(18000, 'JPY'), '¥18,000');
+  assert.equal(formatCurrencyValue(-50, 'USD'), '$0.00');
+
+  const now = Date.parse('2026-12-08T05:55:00.000Z');
+  assert.equal(formatRelativeHeartbeat('2026-12-08T05:54:55.000Z', now), 'Just now');
+  assert.equal(formatRelativeHeartbeat('2026-12-08T05:50:00.000Z', now), '5m ago');
+});
+
+test('Komari tag parsing, per-node pricing, expiry formatting, and fleet expenses', () => {
+  assert.deepEqual(parseNodeTags('eu-central;nvme;<TRD:1>;eu-central'), ['eu-central', 'nvme']);
+  assert.deepEqual(parseNodeTags(['apac', 'cdn-edge']), ['apac', 'cdn-edge']);
+
+  assert.equal(computeMonthlyNormalizedPrice(20, 30), 20);
+  assert.equal(computeMonthlyNormalizedPrice(120, 365), 10);
+  assert.equal(computeMonthlyNormalizedPrice(90, 90), 30);
+  assert.equal(computeMonthlyNormalizedPrice(0, -1), 0);
+
+  assert.deepEqual(formatNodePriceDisplay(24.5, '$', 30), {
+    main: '$24.50',
+    cycle: '/mo',
+    isFree: false,
+  });
+  assert.deepEqual(formatNodePriceDisplay(0, 'USD', -1), {
+    main: 'Free',
+    cycle: 'lifetime',
+    isFree: true,
+  });
+
+  const now = Date.parse('2026-12-08T00:00:00.000Z');
+  assert.equal(formatExpirationInfo('2026-12-12T00:00:00.000Z', false, now).tone, 'warning');
+  assert.equal(formatExpirationInfo('2026-12-20T00:00:00.000Z', true, now).text, 'Auto · 12d');
+  assert.equal(formatExpirationInfo(null, false, now).text, 'No expiry');
+
+  const servers = mergeNodesWithLive(mockNodes, ['n1', 'n2'], mockLive);
+  const summary = computeFleetExpenseSummary(servers);
+  assert.equal(summary.monthlyTotal, 30); // 20/mo + (120/yr -> 10/mo)
+  assert.equal(summary.yearlyTotal, 360);
+  assert.equal(summary.pricedNodesCount, 2);
+  assert.equal(summary.freeNodesCount, 1);
+  assert.deepEqual(extractUniqueTags(servers), [
+    'eu-central',
+    'eu-north',
+    'free-tier',
+    'nvme',
+    'runners',
+    'sa-east',
+  ]);
+});
+
+test('mergeNodesWithLive, computeFleetStats, filtering by tag, and price sorting', () => {
+  const servers = mergeNodesWithLive(mockNodes, ['n1', 'n2'], mockLive);
+  const stats = computeFleetStats(servers);
+  assert.equal(stats.totalServers, 3);
+  assert.equal(stats.onlineServers, 2);
+  assert.equal(stats.offlineServers, 1);
+  assert.deepEqual(extractUniqueGroups(servers), [
+    'Build & CI',
+    'Core Production',
+    'Edge PoPs',
+  ]);
+
+  const byTag = filterAndSortServers(servers, {
+    search: '',
+    status: 'all',
+    group: 'all',
+    tag: 'nvme',
+    sortBy: 'name',
+    sortDir: 'asc',
+  });
+  assert.equal(byTag.length, 1);
+  assert.equal(byTag[0].node.uuid, 'n1');
+
+  const byPriceDesc = filterAndSortServers(servers, {
+    search: '',
+    status: 'all',
+    group: 'all',
+    tag: 'all',
+    sortBy: 'price',
+    sortDir: 'desc',
+  });
+  assert.deepEqual(
+    byPriceDesc.map((s) => s.node.uuid),
+    ['n1', 'n2', 'n3']
+  );
+});
+
+test('deriveTelemetryAlerts flags offline nodes and resource thresholds accurately', () => {
+  const servers = mergeNodesWithLive(mockNodes, ['n1', 'n2'], mockLive);
+  const alerts = deriveTelemetryAlerts(servers, new Set(['offline-n3']));
+
+  const offlineAlert = alerts.find((a) => a.id === 'offline-n3');
+  assert.ok(offlineAlert);
+  assert.equal(offlineAlert.severity, 'critical');
+  assert.equal(offlineAlert.acknowledged, true);
+
+  const cpuAlert = alerts.find((a) => a.id === 'cpu-n2');
+  assert.ok(cpuAlert);
+  assert.equal(cpuAlert.severity, 'critical');
+});
+
+test('canViewExpenseSummary allows authenticated admins and blocks guests', () => {
+  assert.equal(canViewExpenseSummary(null), false);
+  assert.equal(canViewExpenseSummary(undefined), false);
+  assert.equal(canViewExpenseSummary({ logged_in: false, username: 'Guest' }), false);
+  assert.equal(canViewExpenseSummary({ logged_in: true, username: 'admin' }), true);
+});
+
+test('formatShortCpuName strips boilerplate suffixes while keeping model identifiers', () => {
+  assert.equal(formatShortCpuName('AMD EPYC 9654 96-Core Processor'), 'AMD EPYC 9654');
+  assert.equal(formatShortCpuName('Intel(R) Xeon(R) Gold 6430 CPU @ 2.10GHz'), 'Intel Xeon Gold 6430');
+  assert.equal(formatShortCpuName('Ampere Altra Q80-30'), 'Ampere Altra Q80-30');
+  assert.equal(formatShortCpuName(''), 'Unknown CPU');
+});

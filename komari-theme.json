@@ -1,0 +1,118 @@
+{
+  "name": "Nexora",
+  "short": "nexora",
+  "version": "1.0.0",
+  "author": "Nexora Theme Team",
+  "description": "Infrastructure at a Glance — Modern, minimalist display theme for Komari Server Monitoring.",
+  "url": "https://github.com/komari-monitor/komari",
+  "preview": "preview.png",
+  "configuration": {
+    "type": "managed",
+    "name": {
+      "en": "Nexora Theme Settings",
+      "zh-CN": "Nexora 主题设置"
+    },
+    "data": [
+      {
+        "name": {
+          "en": "Appearance & Display",
+          "zh-CN": "外观与显示"
+        },
+        "type": "title"
+      },
+      {
+        "key": "defaultTheme",
+        "name": {
+          "en": "Default Color Mode",
+          "zh-CN": "默认颜色模式"
+        },
+        "type": "select",
+        "options": "dark,light",
+        "default": "dark",
+        "help": {
+          "en": "Initial color mode for visitors before they choose a local preference.",
+          "zh-CN": "访客首次访问时的默认颜色模式。"
+        }
+      },
+      {
+        "key": "defaultServerView",
+        "name": {
+          "en": "Default Server Directory View",
+          "zh-CN": "默认服务器列表视图"
+        },
+        "type": "select",
+        "options": "table,cards",
+        "default": "table",
+        "help": {
+          "en": "Choose compact data table or responsive card grid as the default layout.",
+          "zh-CN": "选择默认使用紧凑表格视图或响应式卡片视图。"
+        }
+      },
+      {
+        "key": "showNodePrice",
+        "name": {
+          "en": "Display Node Price & Renewal Info",
+          "zh-CN": "显示节点价格与到期信息"
+        },
+        "type": "switch",
+        "default": true,
+        "help": {
+          "en": "Show Komari per-node price, billing cycle, and expiration countdown in server lists and details.",
+          "zh-CN": "在服务器列表与详情页显示 Komari 节点价格、计费周期和到期倒计时。"
+        }
+      },
+      {
+        "key": "showNodeTags",
+        "name": {
+          "en": "Display Node Tags",
+          "zh-CN": "显示节点标签"
+        },
+        "type": "switch",
+        "default": true,
+        "help": {
+          "en": "Show Komari node tags and enable tag filtering.",
+          "zh-CN": "显示 Komari 节点标签并启用标签筛选。"
+        }
+      },
+      {
+        "key": "showExpenseSummary",
+        "name": {
+          "en": "Display VPS Expense Summary Cards",
+          "zh-CN": "显示 VPS 费用汇总卡片"
+        },
+        "type": "switch",
+        "default": true,
+        "help": {
+          "en": "Display aggregate Monthly and Yearly VPS expense summary cards calculated from Komari node pricing.",
+          "zh-CN": "基于 Komari 节点价格汇总显示月度与年度 VPS 费用卡片。"
+        }
+      },
+      {
+        "key": "refreshIntervalSeconds",
+        "name": {
+          "en": "Live Telemetry Refresh Interval (Seconds)",
+          "zh-CN": "实时监控刷新间隔（秒）"
+        },
+        "type": "number",
+        "default": 3,
+        "help": {
+          "en": "Polling interval when WebSocket live updates are unavailable (2–30 seconds).",
+          "zh-CN": "实时数据刷新频率（2-30秒）。"
+        }
+      },
+      {
+        "key": "brandTagline",
+        "name": {
+          "en": "Dashboard Tagline",
+          "zh-CN": "仪表盘副标题"
+        },
+        "type": "string",
+        "default": "Infrastructure at a Glance.",
+        "help": {
+          "en": "Displayed under the Nexora brand mark in the sidebar.",
+          "zh-CN": "显示在侧边栏 Nexora 品牌名称下方。"
+        }
+      }
+    ]
+  }
+}
