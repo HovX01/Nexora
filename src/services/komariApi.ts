@@ -226,7 +226,9 @@ export const komariApi = {
 
   async getPingHistory(uuid: string, hours: TimeRangeHours): Promise<PingHistoryResponse> {
     const params = new URLSearchParams({ uuid, hours: String(hours) });
-    const raw = await requestJson<unknown>(`/api/records/ping?${params.toString()}`);
+    const raw = await requestJson<unknown>(`/api/records/ping?${params.toString()}`, {
+      cache: 'no-store',
+    });
     return normalizePingHistoryResponse(raw);
   },
 

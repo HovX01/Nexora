@@ -558,8 +558,9 @@ function generatePingHistory(def: SeedNodeDefinition, hours: number) {
     { id: 1, name: 'Cloudflare Anycast', type: 'icmp', target: '1.1.1.1', offset: 0 },
     { id: 2, name: 'Frankfurt IX Probe', type: 'tcping', target: 'fra-ix.probe.net:443', offset: 9.2 },
     { id: 3, name: 'US-East Core Relay', type: 'icmp', target: 'iad-core.probe.net', offset: 14.5 },
+    { id: 4, name: 'Tokyo IX Relay', type: 'tcping', target: 'nrt-ix.probe.net:443', offset: 21.8 },
   ];
-  const pointsPerTask = hours <= 1 ? 20 : 28;
+  const pointsPerTask = hours <= 1 ? 24 : 36;
   const nowMs = Date.now();
   const spanMs = hours * 3600 * 1000;
   const stepMs = spanMs / Math.max(1, pointsPerTask - 1);
@@ -576,14 +577,17 @@ function generatePingHistory(def: SeedNodeDefinition, hours: number) {
       const ts = nowMs - spanMs + i * stepMs;
       const isOfflineGap = !def.online && nowMs - ts < 23 * 60 * 1000;
       const isSimulatedDrop =
-        def.uuid === 'node-hel-01' && probe.id === 3 && (i === 9 || i === 18);
+        def.uuid === 'node-hel-01' && probe.id === 3 && (i === 11 || i === 24);
 
-      const jitter = Math.sin(ts / 900_000 + def.phaseOffset + probe.id) * 2.4;
+      const macroWave = Math.sin(ts / 900_000 + def.phaseOffset + probe.id) * 2.4;
+      const microJitter =
+        Math.sin(ts / 4_500 + def.phaseOffset * 2.1 + probe.id * 1.3) * 1.15 +
+        Math.cos(ts / 11_000 + def.phaseOffset * 0.9 + probe.id * 0.7) * 0.65;
       const base = def.baseLatencyMs > 0 ? def.baseLatencyMs : 28.0;
       const val =
         isOfflineGap || isSimulatedDrop
           ? -1
-          : Number(Math.max(1.2, base + probe.offset + jitter).toFixed(1));
+          : Number(Math.max(1.2, base + probe.offset + macroWave + microJitter).toFixed(1));
 
       if (val < 0) {
         dropped += 1;
@@ -689,7 +693,7 @@ async function startServer() {
           earthViewMode: 'earth',
           offlineNodesLast: false,
           showLatencyMonitor: true,
-          homePingLineCount: 2,
+          homePingLineCount: 'all',
           homePingTaskOrder: '[]',
           pingNetworkOrder: '',
           enableCpuSteal: true,

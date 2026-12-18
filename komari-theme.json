@@ -128,11 +128,11 @@
           "zh-CN": "首页卡片显示延迟行数"
         },
         "type": "select",
-        "options": "0,1,2,3,4,5,6",
-        "default": "2",
+        "options": "0,1,2,3,4,5,6,8,10,all",
+        "default": "all",
         "help": {
-          "en": "Number of ping probe lines shown on each overview server card (0 hides card probes).",
-          "zh-CN": "每张首页服务器卡片显示的延迟探测数量（0 为不在卡片上显示）。"
+          "en": "Number of ping probe lines shown on each overview server card (0 hides card probes, all displays every configured probe).",
+          "zh-CN": "每张首页服务器卡片显示的延迟探测数量（0 为不在卡片上显示，all 显示全部已配置任务）。"
         }
       },
       {

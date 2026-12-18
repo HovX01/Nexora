@@ -1246,10 +1246,18 @@ export function aggregateFleetLoadHistory(
 // ============================================================================
 
 export function parseHomePingLineCount(raw?: number | string | null): number {
-  if (raw === undefined || raw === null || raw === '') return 2;
-  const num = Number(raw);
-  if (!Number.isFinite(num)) return 2;
-  return Math.max(0, Math.min(6, Math.round(num)));
+  if (raw === undefined || raw === null) return Number.POSITIVE_INFINITY;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim().toLowerCase();
+    if (!trimmed || trimmed === 'all' || trimmed === '*') return Number.POSITIVE_INFINITY;
+    const num = Number(trimmed);
+    if (!Number.isFinite(num)) return Number.POSITIVE_INFINITY;
+    if (num <= 0) return 0;
+    return Math.round(num);
+  }
+  if (!Number.isFinite(raw)) return Number.POSITIVE_INFINITY;
+  if (raw <= 0) return 0;
+  return Math.round(raw);
 }
 
 export function parseHomePingTaskOrder(

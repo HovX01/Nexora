@@ -593,8 +593,28 @@ test('normalizePingHistoryResponse, buildPingTaskSummaries, selectHomePingTasks,
   assert.equal(summaries[1].latestMs, 48.2);
 
   assert.equal(parseHomePingLineCount('3'), 3);
-  assert.equal(parseHomePingLineCount(99), 6);
+  assert.equal(parseHomePingLineCount('all'), Number.POSITIVE_INFINITY);
+  assert.equal(parseHomePingLineCount('ALL'), Number.POSITIVE_INFINITY);
+  assert.equal(parseHomePingLineCount(''), Number.POSITIVE_INFINITY);
+  assert.equal(parseHomePingLineCount(undefined), Number.POSITIVE_INFINITY);
+  assert.equal(parseHomePingLineCount(0), 0);
+  assert.equal(parseHomePingLineCount('0'), 0);
+  assert.equal(parseHomePingLineCount(99), 99);
   assert.deepEqual(parseHomePingTaskOrder('[3, "Cloudflare"]'), ['3', 'Cloudflare']);
+
+  const fiveSummaries = [
+    ...summaries,
+    { ...summaries[0], taskId: 4, name: 'Singapore IX' },
+    { ...summaries[0], taskId: 5, name: 'London Core' },
+  ];
+  assert.equal(
+    selectHomePingTasks(fiveSummaries, parseHomePingLineCount('all'), '[]', '').length,
+    5
+  );
+  assert.equal(
+    selectHomePingTasks(fiveSummaries, parseHomePingLineCount('4'), '[]', '').length,
+    4
+  );
 
   const pinned = selectHomePingTasks(summaries, 2, '[3, 1]', '');
   assert.deepEqual(

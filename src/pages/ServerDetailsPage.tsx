@@ -68,6 +68,7 @@ interface ServerDetailsPageProps {
   enableCpuSteal?: boolean;
   cpuStealMultiplier?: number | string;
   cpuStealDefaultVisible?: boolean;
+  refreshIntervalSeconds?: number;
   onBack: () => void;
 }
 
@@ -103,6 +104,7 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
   enableCpuSteal = true,
   cpuStealMultiplier = 10,
   cpuStealDefaultVisible = true,
+  refreshIntervalSeconds = 3,
   onBack,
 }) => {
   const { node, online, live, parsedTags } = server;
@@ -119,6 +121,8 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
   });
   const [loadingPing, setLoadingPing] = useState<boolean>(false);
   const [pingError, setPingError] = useState<string | null>(null);
+  const [pingChartAnimate, setPingChartAnimate] = useState<boolean>(true);
+  const pingInFlightRef = React.useRef<boolean>(false);
 
   const priceInfo = formatNodePriceDisplay(node.price, node.currency, node.billing_cycle);
   const expInfo = formatExpirationInfo(node.expired_at, node.auto_renewal);
@@ -244,9 +248,16 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
         setPingError(null);
         return;
       }
+      if (silent && pingInFlightRef.current) {
+        return;
+      }
+      pingInFlightRef.current = true;
       if (!silent) {
         setLoadingPing(true);
         setPingError(null);
+        setPingChartAnimate(true);
+      } else {
+        setPingChartAnimate(false);
       }
       try {
         const res = await komariApi.getPingHistory(node.uuid, hours);
@@ -259,6 +270,7 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
           );
         }
       } finally {
+        pingInFlightRef.current = false;
         if (!silent) {
           setLoadingPing(false);
         }
@@ -284,11 +296,23 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
           void fetchHistory(rangeHours, true);
         }
         void fetchStealHistory(rangeHours);
-        void fetchPingHistory(effectivePingHours, true);
       }
     }, refreshMs);
     return () => window.clearInterval(timer);
-  }, [rangeHours, effectivePingHours, fetchHistory, fetchStealHistory, fetchPingHistory]);
+  }, [rangeHours, fetchHistory, fetchStealHistory]);
+
+  // Fast live auto-update timer specifically for latency / ping ms & waveforms
+  useEffect(() => {
+    if (!showLatencyMonitor) return;
+    const safeSec = Math.max(2, Math.min(30, refreshIntervalSeconds));
+    const pingRefreshMs = Math.max(3, Math.min(10, safeSec + 1)) * 1000;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void fetchPingHistory(effectivePingHours, true);
+      }
+    }, pingRefreshMs);
+    return () => window.clearInterval(timer);
+  }, [showLatencyMonitor, effectivePingHours, refreshIntervalSeconds, fetchPingHistory]);
 
   const effectiveRecords = useMemo(
     () => mergeHistoryWithLiveSamples(records, liveSamples, rangeHours),
@@ -960,7 +984,16 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
               ))}
             </div>
           ) : pingSummaries.length > 0 ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div
+              className={cn(
+                'grid grid-cols-1 gap-3 sm:grid-cols-2',
+                pingSummaries.length === 2
+                  ? 'lg:grid-cols-2'
+                  : pingSummaries.length >= 4 && pingSummaries.length % 3 !== 0
+                    ? 'lg:grid-cols-2 xl:grid-cols-4'
+                    : 'lg:grid-cols-3'
+              )}
+            >
               {pingSummaries.map((probe, idx) => {
                 const probeColor = pingPalette[idx % pingPalette.length];
                 const tone = getLatencyTone(probe.latestMs, probe.lossPercent);
@@ -1058,7 +1091,7 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
               valueFormatter={(v) => formatLatencyMs(v)}
               loading={loadingPing}
               error={pingError}
-              animateOnChange
+              animateOnChange={pingChartAnimate}
               onRetry={() => void fetchPingHistory(effectivePingHours)}
             />
 
@@ -1074,7 +1107,7 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
               valueFormatter={(v) => `${v.toFixed(1)}%`}
               loading={loadingPing}
               error={pingError}
-              animateOnChange
+              animateOnChange={pingChartAnimate}
               onRetry={() => void fetchPingHistory(effectivePingHours)}
             />
           </div>

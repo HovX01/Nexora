@@ -48,10 +48,12 @@ export function useKomariData() {
   const [fleetNetHistory, setFleetNetHistory] = useState<NodeNetSample[]>([]);
   const [nodePingSummaries, setNodePingSummaries] = useState<Record<string, PingTaskSummary[]>>({});
   const [nodeStealSummaries, setNodeStealSummaries] = useState<Record<string, NodeStealSummary>>({});
+  const [manualPingTick, setManualPingTick] = useState<number>(0);
 
   const pollTimerRef = useRef<number | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const wsReconnectRef = useRef<number | null>(null);
+  const pingInFlightRef = useRef<boolean>(false);
 
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) {
@@ -79,6 +81,7 @@ export function useKomariData() {
         }
       }
       setError(null);
+      setManualPingTick((t) => t + 1);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Unable to connect to Komari monitoring API.';
@@ -258,6 +261,12 @@ export function useKomariData() {
   const pingNetworkOrder = publicSettings?.theme_settings?.pingNetworkOrder;
   const enableCpuSteal = publicSettings?.theme_settings?.enableCpuSteal !== false;
 
+  const refreshIntervalSeconds = Math.max(
+    2,
+    Math.min(30, publicSettings?.theme_settings?.refreshIntervalSeconds ?? 3)
+  );
+  const pingPollMs = Math.max(4, Math.min(10, refreshIntervalSeconds + 2)) * 1000;
+
   // Fetch lightweight 1h ping summaries for overview node cards when configured
   useEffect(() => {
     if (!showLatencyMonitor || homePingLineCount <= 0 || nodes.length === 0) {
@@ -268,36 +277,42 @@ export function useKomariData() {
     let cancelled = false;
     const uuids = nodes.slice(0, 32).map((n) => n.uuid);
 
-    const syncPings = async () => {
-      const settled = await Promise.allSettled(
-        uuids.map(async (uuid) => {
-          const res = await komariApi.getPingHistory(uuid, 1);
-          const allSummaries = buildPingTaskSummaries(res);
-          const selected = selectHomePingTasks(
-            allSummaries,
-            homePingLineCount,
-            homePingTaskOrder,
-            pingNetworkOrder
-          );
-          return [uuid, selected] as const;
-        })
-      );
-      if (cancelled) return;
-      const next: Record<string, PingTaskSummary[]> = {};
-      for (const r of settled) {
-        if (r.status === 'fulfilled' && r.value[1].length > 0) {
-          next[r.value[0]] = r.value[1];
+    const syncPings = async (force = false) => {
+      if (pingInFlightRef.current && !force) return;
+      pingInFlightRef.current = true;
+      try {
+        const settled = await Promise.allSettled(
+          uuids.map(async (uuid) => {
+            const res = await komariApi.getPingHistory(uuid, 1);
+            const allSummaries = buildPingTaskSummaries(res);
+            const selected = selectHomePingTasks(
+              allSummaries,
+              homePingLineCount,
+              homePingTaskOrder,
+              pingNetworkOrder
+            );
+            return [uuid, selected] as const;
+          })
+        );
+        if (cancelled) return;
+        const next: Record<string, PingTaskSummary[]> = {};
+        for (const r of settled) {
+          if (r.status === 'fulfilled' && r.value[1].length > 0) {
+            next[r.value[0]] = r.value[1];
+          }
         }
+        setNodePingSummaries((prev) => ({ ...prev, ...next }));
+      } finally {
+        pingInFlightRef.current = false;
       }
-      setNodePingSummaries(next);
     };
 
-    void syncPings();
+    void syncPings(true);
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        void syncPings();
+        void syncPings(false);
       }
-    }, 60_000);
+    }, pingPollMs);
 
     return () => {
       cancelled = true;
@@ -310,6 +325,8 @@ export function useKomariData() {
     homePingLineCount,
     homePingTaskOrder,
     pingNetworkOrder,
+    pingPollMs,
+    manualPingTick,
   ]);
 
   // Fetch optional `komari-plugin-cpu-steal-monitor` 1h node summaries (degrades silently if absent)

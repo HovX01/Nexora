@@ -308,7 +308,7 @@ export const LatencyMiniWave: React.FC<LatencyMiniWaveProps> = React.memo(
           {/* Live circular signal tip */}
           {active && geom.lastValidPoint && (
             <span
-              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-[left,top] duration-300 ease-out"
               style={{
                 left: `${tipLeftPct.toFixed(1)}%`,
                 top: `${tipTopPct.toFixed(1)}%`,
@@ -471,7 +471,7 @@ export const LatencyProbeWave: React.FC<LatencyProbeWaveProps> = React.memo(
             {/* Live circular tip beacon */}
             {active && geom.lastValidPoint && (
               <span
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-[left,top] duration-300 ease-out"
                 style={{
                   left: `${tipLeftPct.toFixed(1)}%`,
                   top: `${tipTopPct.toFixed(1)}%`,

@@ -121,6 +121,7 @@ export default function App() {
                   enableCpuSteal={enableCpuSteal}
                   cpuStealMultiplier={cpuStealMultiplier}
                   cpuStealDefaultVisible={cpuStealDefaultVisible}
+                  refreshIntervalSeconds={themeSettings?.refreshIntervalSeconds}
                   onBack={handleBackToOverview}
                 />
               ) : (
