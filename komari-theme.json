@@ -49,6 +49,33 @@
         }
       },
       {
+        "key": "earthViewMode",
+        "name": {
+          "en": "3D Globe Display Mode",
+          "zh-CN": "地球仪显示模式"
+        },
+        "type": "select",
+        "options": "earth,earth-stop,hide",
+        "default": "earth",
+        "help": {
+          "en": "Choose auto-rotating globe (earth), static interactive globe (earth-stop), or hide the globe (hide).",
+          "zh-CN": "选择自动旋转地球 (earth)、静止地球 (earth-stop) 或隐藏地球 (hide)。"
+        }
+      },
+      {
+        "key": "offlineNodesLast",
+        "name": {
+          "en": "Sort Offline Nodes Last",
+          "zh-CN": "离线节点排在末尾"
+        },
+        "type": "switch",
+        "default": false,
+        "help": {
+          "en": "Always display offline nodes after online nodes in the directory.",
+          "zh-CN": "在服务器列表中始终将离线节点置于在线节点之后。"
+        }
+      },
+      {
         "key": "refreshIntervalSeconds",
         "name": {
           "en": "Live Telemetry Refresh Interval (Seconds)",
@@ -72,6 +99,113 @@
         "help": {
           "en": "Displayed under the Nexora brand mark in the top navigation bar.",
           "zh-CN": "显示在顶部导航栏 Nexora 品牌名称下方。"
+        }
+      },
+      {
+        "name": {
+          "en": "Latency & Ping Monitoring",
+          "zh-CN": "延迟与 Ping 监控"
+        },
+        "type": "title"
+      },
+      {
+        "key": "showLatencyMonitor",
+        "name": {
+          "en": "Enable Latency & Packet Loss Display",
+          "zh-CN": "启用延迟与丢包率显示"
+        },
+        "type": "switch",
+        "default": true,
+        "help": {
+          "en": "Display configured Komari ping probes on node cards and latency charts on detail pages.",
+          "zh-CN": "在节点卡片及详情页展示 Komari 配置的延迟监控数据与图表。"
+        }
+      },
+      {
+        "key": "homePingLineCount",
+        "name": {
+          "en": "Overview Card Ping Lines",
+          "zh-CN": "首页卡片显示延迟行数"
+        },
+        "type": "select",
+        "options": "0,1,2,3,4,5,6",
+        "default": "2",
+        "help": {
+          "en": "Number of ping probe lines shown on each overview server card (0 hides card probes).",
+          "zh-CN": "每张首页服务器卡片显示的延迟探测数量（0 为不在卡片上显示）。"
+        }
+      },
+      {
+        "key": "homePingTaskOrder",
+        "name": {
+          "en": "Pinned Overview Ping Tasks",
+          "zh-CN": "首页卡片 Ping 任务筛选与排序"
+        },
+        "type": "pingtasks",
+        "default": "[]",
+        "help": {
+          "en": "Select and order which Komari ping tasks appear on overview server cards.",
+          "zh-CN": "选择并排序在首页节点卡片上展示的 Komari 延迟测试任务。"
+        }
+      },
+      {
+        "key": "pingNetworkOrder",
+        "name": {
+          "en": "Fallback Ping Task Name Order",
+          "zh-CN": "备用延迟任务名称排序"
+        },
+        "type": "string",
+        "default": "",
+        "help": {
+          "en": "Comma-separated ping task names used when no pinned ping tasks are selected above.",
+          "zh-CN": "未选择指定 Ping 任务时，按逗号分隔的任务名称顺序匹配展示。"
+        }
+      },
+      {
+        "name": {
+          "en": "CPU Steal Monitor Plugin",
+          "zh-CN": "CPU Steal 监控插件"
+        },
+        "type": "title"
+      },
+      {
+        "key": "enableCpuSteal",
+        "name": {
+          "en": "Enable CPU Steal Integration",
+          "zh-CN": "启用 CPU Steal 插件数据"
+        },
+        "type": "switch",
+        "default": true,
+        "help": {
+          "en": "Reads /api/plugin/cpu-steal-monitor/v1 metrics when the companion plugin is installed.",
+          "zh-CN": "当安装 cpu-steal-monitor 插件时，在 CPU 图表及节点状态中展示 Steal 指标。"
+        }
+      },
+      {
+        "key": "cpuStealMultiplier",
+        "name": {
+          "en": "CPU Steal Chart Visual Multiplier",
+          "zh-CN": "CPU Steal 图表视觉放大倍数"
+        },
+        "type": "select",
+        "options": "1,5,10,20,50",
+        "default": "10",
+        "help": {
+          "en": "Visual multiplier on the 0–100% CPU chart so sub-1% steal spikes remain readable. Tooltips always show real %.",
+          "zh-CN": "在 0-100% CPU 图表上放大显示 Steal 曲线以便观察小幅抢占，悬停提示始终显示真实百分比。"
+        }
+      },
+      {
+        "key": "cpuStealDefaultVisible",
+        "name": {
+          "en": "Show CPU Steal Series by Default",
+          "zh-CN": "默认显示 CPU Steal 曲线"
+        },
+        "type": "switch",
+        "default": true,
+        "help": {
+          "en": "Whether the Steal overlay curve is visible initially on the CPU chart (can always be toggled via legend).",
+          "zh-CN": "CPU 详情图表是否默认显示 Steal 叠加曲线（可点击图例随时切换）。"
         }
       }
     ]

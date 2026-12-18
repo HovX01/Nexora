@@ -4,13 +4,18 @@ import type {
   KomariLiveMetrics,
   KomariMeResponse,
   KomariNode,
+  KomariPingTaskMeta,
   LoadHistoryRecord,
   NodeTrafficUsage,
+  PingHistoryResponse,
+  PingRecord,
+  PingTaskSummary,
   RegionSummary,
   ServerOverviewItem,
   ServerSortField,
   ServerStatusFilter,
   SortDirection,
+  StealSample,
   TelemetryAlert,
   TrafficLimitType,
 } from '../types/komari';
@@ -814,6 +819,7 @@ export interface ServerFilterOptions {
   regionCode?: string;
   sortBy: ServerSortField;
   sortDir: SortDirection;
+  offlineNodesLast?: boolean;
 }
 
 export function filterAndSortServers(
@@ -863,13 +869,23 @@ export function filterAndSortServers(
     return true;
   });
 
+  const placeOfflineLast = Boolean(options.offlineNodesLast);
+
   if (options.sortBy === 'default') {
-    return [...filtered];
+    if (!placeOfflineLast) {
+      return [...filtered];
+    }
+    const onlineItems = filtered.filter((item) => item.online);
+    const offlineItems = filtered.filter((item) => !item.online);
+    return [...onlineItems, ...offlineItems];
   }
 
   const multiplier = options.sortDir === 'asc' ? 1 : -1;
 
   return [...filtered].sort((a, b) => {
+    if (placeOfflineLast && a.online !== b.online) {
+      return a.online ? -1 : 1;
+    }
     let diff = 0;
     switch (options.sortBy) {
       case 'name':
@@ -1224,3 +1240,523 @@ export function aggregateFleetLoadHistory(
       };
     });
 }
+
+// ============================================================================
+// Ping / Latency Normalization, Theme Settings Parsing & Chart Alignment
+// ============================================================================
+
+export function parseHomePingLineCount(raw?: number | string | null): number {
+  if (raw === undefined || raw === null || raw === '') return 2;
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return 2;
+  return Math.max(0, Math.min(6, Math.round(num)));
+}
+
+export function parseHomePingTaskOrder(
+  raw?: string | Array<number | string> | null
+): string[] {
+  if (!raw) return [];
+  let items: unknown[] = [];
+  if (Array.isArray(raw)) {
+    items = raw;
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === '[]') return [];
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) items = parsed;
+      } catch {
+        items = trimmed.split(/[;,]/);
+      }
+    } else {
+      items = trimmed.split(/[;,]/);
+    }
+  }
+
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of items) {
+    const token = String(item ?? '').trim();
+    if (!token) continue;
+    const key = token.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(token);
+    }
+  }
+  return out;
+}
+
+export function parsePingNetworkOrder(raw?: string | null): string[] {
+  if (!raw || typeof raw !== 'string') return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(/[;,]/)) {
+    const token = part.trim();
+    if (!token) continue;
+    const key = token.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(token);
+    }
+  }
+  return out;
+}
+
+export function normalizePingHistoryResponse(raw: unknown): PingHistoryResponse {
+  if (!raw || typeof raw !== 'object') {
+    return { tasks: [], records: [] };
+  }
+
+  const root = raw as Record<string, unknown>;
+  const payload =
+    root.data && typeof root.data === 'object' && !Array.isArray(root.data)
+      ? (root.data as Record<string, unknown>)
+      : root;
+
+  const rawTasks = Array.isArray(payload.tasks) ? payload.tasks : [];
+  const rawRecords = Array.isArray(payload.records)
+    ? payload.records
+    : Array.isArray(root.data)
+      ? (root.data as unknown[])
+      : [];
+
+  const taskMap = new Map<number, KomariPingTaskMeta>();
+  const tasks: KomariPingTaskMeta[] = [];
+
+  for (const item of rawTasks) {
+    if (!item || typeof item !== 'object') continue;
+    const t = item as Record<string, unknown>;
+    const id = Number(t.id ?? t.task_id ?? 0);
+    if (!Number.isFinite(id) || id <= 0) continue;
+    const meta: KomariPingTaskMeta = {
+      id,
+      name: typeof t.name === 'string' && t.name.trim() ? t.name.trim() : `Probe #${id}`,
+      type: typeof t.type === 'string' ? t.type : 'icmp',
+      target: typeof t.target === 'string' ? t.target : '',
+      interval: typeof t.interval === 'number' ? t.interval : undefined,
+      loss: typeof t.loss === 'number' ? t.loss : undefined,
+      min: typeof t.min === 'number' ? t.min : undefined,
+      max: typeof t.max === 'number' ? t.max : undefined,
+      avg: typeof t.avg === 'number' ? t.avg : undefined,
+      latest: typeof t.latest === 'number' ? t.latest : undefined,
+      p50: typeof t.p50 === 'number' ? t.p50 : undefined,
+      p99: typeof t.p99 === 'number' ? t.p99 : undefined,
+      total: typeof t.total === 'number' ? t.total : undefined,
+    };
+    taskMap.set(id, meta);
+    tasks.push(meta);
+  }
+
+  const records: PingRecord[] = [];
+  for (const item of rawRecords) {
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Record<string, unknown>;
+    const time = typeof r.time === 'string' ? r.time : '';
+    const taskId = Number(r.task_id ?? r.id ?? 0);
+    if (!time || !Number.isFinite(taskId) || taskId <= 0) continue;
+
+    // Stock Komari sends `value` (ms, or < 0 on packet drop); preview/legacy sends `latency_ms` + `loss_percent`
+    const rawVal = r.latency_ms !== undefined ? r.latency_ms : r.value;
+    const numVal = rawVal === null || rawVal === undefined ? -1 : Number(rawVal);
+    const isDrop = !Number.isFinite(numVal) || numVal < 0;
+    const latencyMs = isDrop ? -1 : Number(numVal.toFixed(2));
+    const lossPercent =
+      typeof r.loss_percent === 'number' && Number.isFinite(r.loss_percent)
+        ? Math.max(0, Math.min(100, r.loss_percent))
+        : isDrop
+          ? 100
+          : 0;
+
+    let meta = taskMap.get(taskId);
+    if (!meta) {
+      meta = {
+        id: taskId,
+        name:
+          typeof r.task_name === 'string' && r.task_name.trim()
+            ? r.task_name.trim()
+            : `Probe #${taskId}`,
+        target: typeof r.target === 'string' ? r.target : '',
+        type: 'icmp',
+      };
+      taskMap.set(taskId, meta);
+      tasks.push(meta);
+    }
+
+    records.push({
+      time,
+      task_id: taskId,
+      task_name:
+        typeof r.task_name === 'string' && r.task_name.trim() ? r.task_name.trim() : meta.name,
+      target: typeof r.target === 'string' && r.target.trim() ? r.target.trim() : meta.target ?? '',
+      latency_ms: latencyMs,
+      loss_percent: lossPercent,
+    });
+  }
+
+  tasks.sort((a, b) => a.id - b.id);
+  return { tasks, records };
+}
+
+export function buildPingTaskSummaries(response: PingHistoryResponse): PingTaskSummary[] {
+  const byTask = new Map<number, PingRecord[]>();
+  for (const r of response.records) {
+    const list = byTask.get(r.task_id) ?? [];
+    list.push(r);
+    byTask.set(r.task_id, list);
+  }
+
+  const allTaskIds = new Set<number>([
+    ...response.tasks.map((t) => t.id),
+    ...Array.from(byTask.keys()),
+  ]);
+
+  const taskMetaMap = new Map<number, KomariPingTaskMeta>(
+    response.tasks.map((t) => [t.id, t])
+  );
+
+  const summaries: PingTaskSummary[] = [];
+
+  for (const taskId of Array.from(allTaskIds).sort((a, b) => a - b)) {
+    const meta = taskMetaMap.get(taskId);
+    const recs = [...(byTask.get(taskId) ?? [])].sort(
+      (a, b) => Date.parse(a.time) - Date.parse(b.time)
+    );
+
+    const validValues = recs
+      .filter((r) => r.latency_ms >= 0 && r.loss_percent < 100)
+      .map((r) => r.latency_ms);
+
+    const droppedCount = recs.filter((r) => r.latency_ms < 0 || r.loss_percent >= 100).length;
+    const lossSum = recs.reduce((acc, r) => acc + (r.latency_ms < 0 ? 100 : r.loss_percent), 0);
+
+    const lastRec = recs[recs.length - 1];
+    const latestFromRec =
+      lastRec && lastRec.latency_ms >= 0 && lastRec.loss_percent < 100
+        ? Number(lastRec.latency_ms.toFixed(1))
+        : null;
+    const latestFromMeta =
+      meta?.latest !== undefined && meta.latest >= 0 ? Number(meta.latest.toFixed(1)) : null;
+
+    const latestMs = recs.length > 0 ? latestFromRec : latestFromMeta;
+
+    const avgMs =
+      validValues.length > 0
+        ? Number((validValues.reduce((a, b) => a + b, 0) / validValues.length).toFixed(1))
+        : meta?.avg !== undefined && meta.avg >= 0
+          ? Number(meta.avg.toFixed(1))
+          : null;
+
+    const minMs =
+      validValues.length > 0
+        ? Number(Math.min(...validValues).toFixed(1))
+        : meta?.min !== undefined && meta.min >= 0
+          ? Number(meta.min.toFixed(1))
+          : null;
+
+    const maxMs =
+      validValues.length > 0
+        ? Number(Math.max(...validValues).toFixed(1))
+        : meta?.max !== undefined && meta.max >= 0
+          ? Number(meta.max.toFixed(1))
+          : null;
+
+    const computedLoss =
+      recs.length > 0
+        ? Math.max(lossSum / recs.length, (droppedCount / recs.length) * 100)
+        : meta?.loss ?? 0;
+
+    summaries.push({
+      taskId,
+      name: meta?.name ?? recs[0]?.task_name ?? `Probe #${taskId}`,
+      target: meta?.target ?? recs[0]?.target ?? '',
+      type: meta?.type ?? 'icmp',
+      latestMs,
+      avgMs,
+      minMs,
+      maxMs,
+      lossPercent: Number(Math.max(0, Math.min(100, computedLoss)).toFixed(1)),
+      sampleCount: recs.length || meta?.total || 0,
+      recentValues: recs.slice(-48).map((r) => (r.latency_ms >= 0 ? r.latency_ms : null)),
+    });
+  }
+
+  return summaries;
+}
+
+export function selectHomePingTasks(
+  summaries: PingTaskSummary[],
+  lineCount: number,
+  taskOrder?: string | Array<number | string> | null,
+  networkOrder?: string | null
+): PingTaskSummary[] {
+  if (lineCount <= 0 || summaries.length === 0) return [];
+
+  const pinnedTokens = parseHomePingTaskOrder(taskOrder);
+  if (pinnedTokens.length > 0) {
+    const picked: PingTaskSummary[] = [];
+    const usedIds = new Set<number>();
+    for (const token of pinnedTokens) {
+      const lower = token.toLowerCase();
+      const match =
+        summaries.find((s) => !usedIds.has(s.taskId) && String(s.taskId) === token) ??
+        summaries.find((s) => !usedIds.has(s.taskId) && s.name.toLowerCase() === lower) ??
+        summaries.find((s) => !usedIds.has(s.taskId) && s.name.toLowerCase().includes(lower));
+      if (match) {
+        usedIds.add(match.taskId);
+        picked.push(match);
+        if (picked.length >= lineCount) break;
+      }
+    }
+    return picked;
+  }
+
+  const fallbackNames = parsePingNetworkOrder(networkOrder);
+  if (fallbackNames.length > 0) {
+    const picked: PingTaskSummary[] = [];
+    const usedIds = new Set<number>();
+    for (const token of fallbackNames) {
+      const lower = token.toLowerCase();
+      const match =
+        summaries.find((s) => !usedIds.has(s.taskId) && s.name.toLowerCase() === lower) ??
+        summaries.find((s) => !usedIds.has(s.taskId) && s.name.toLowerCase().includes(lower));
+      if (match) {
+        usedIds.add(match.taskId);
+        picked.push(match);
+        if (picked.length >= lineCount) break;
+      }
+    }
+    if (picked.length > 0) return picked;
+  }
+
+  return summaries.slice(0, lineCount);
+}
+
+export function buildPingChartSeries(
+  response: PingHistoryResponse,
+  summaries: PingTaskSummary[],
+  hours: number
+): {
+  latencyData: Record<string, string | number | null>[];
+  lossData: Record<string, string | number | null>[];
+} {
+  if (response.records.length === 0 || summaries.length === 0) {
+    return { latencyData: [], lossData: [] };
+  }
+
+  const bucketMs = Math.max(60_000, Math.round(getHistoryBucketMs(hours)));
+  interface BucketEntry {
+    ts: number;
+    values: Record<number, number[]>;
+    losses: Record<number, number[]>;
+  }
+
+  const buckets = new Map<number, BucketEntry>();
+
+  for (const r of response.records) {
+    const parsedTs = Date.parse(r.time);
+    if (Number.isNaN(parsedTs)) continue;
+    const bucketTs = Math.floor(parsedTs / bucketMs) * bucketMs;
+    let entry = buckets.get(bucketTs);
+    if (!entry) {
+      entry = { ts: bucketTs, values: {}, losses: {} };
+      buckets.set(bucketTs, entry);
+    }
+    if (!entry.values[r.task_id]) entry.values[r.task_id] = [];
+    if (!entry.losses[r.task_id]) entry.losses[r.task_id] = [];
+
+    if (r.latency_ms >= 0 && r.loss_percent < 100) {
+      entry.values[r.task_id].push(r.latency_ms);
+      entry.losses[r.task_id].push(r.loss_percent);
+    } else {
+      entry.losses[r.task_id].push(100);
+    }
+  }
+
+  const sorted = Array.from(buckets.values()).sort((a, b) => a.ts - b.ts);
+  const latencyData: Record<string, string | number | null>[] = [];
+  const lossData: Record<string, string | number | null>[] = [];
+
+  for (const bucket of sorted) {
+    const iso = new Date(bucket.ts).toISOString();
+    const latRow: Record<string, string | number | null> = { time: iso };
+    const lossRow: Record<string, string | number | null> = { time: iso };
+
+    for (const s of summaries) {
+      const key = `task_${s.taskId}`;
+      const vals = bucket.values[s.taskId];
+      const losses = bucket.losses[s.taskId];
+      latRow[key] =
+        vals && vals.length > 0
+          ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1))
+          : null;
+      lossRow[key] =
+        losses && losses.length > 0
+          ? Number((losses.reduce((a, b) => a + b, 0) / losses.length).toFixed(1))
+          : null;
+    }
+
+    latencyData.push(latRow);
+    lossData.push(lossRow);
+  }
+
+  return { latencyData, lossData };
+}
+
+export function formatLatencyMs(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) {
+    return 'Timeout';
+  }
+  return ms >= 100 ? `${Math.round(ms)} ms` : `${ms.toFixed(1)} ms`;
+}
+
+export function getLatencyTone(
+  ms: number | null | undefined,
+  _lossPercent = 0
+): 'good' | 'warning' | 'danger' {
+  if (ms === null || ms === undefined || ms < 0 || ms >= 250) {
+    return 'danger';
+  }
+  if (ms >= 150) {
+    return 'warning';
+  }
+  return 'good';
+}
+
+/**
+ * Computes average consecutive RTT jitter (ms) across non-null adjacent samples.
+ * Returns null when fewer than 2 valid consecutive samples are available.
+ */
+export function computeProbeJitterMs(recentValues: Array<number | null | undefined>): number | null {
+  if (!Array.isArray(recentValues) || recentValues.length < 2) return null;
+  let diffSum = 0;
+  let pairCount = 0;
+
+  for (let i = 1; i < recentValues.length; i++) {
+    const prev = recentValues[i - 1];
+    const curr = recentValues[i];
+    if (
+      typeof prev === 'number' &&
+      Number.isFinite(prev) &&
+      prev >= 0 &&
+      typeof curr === 'number' &&
+      Number.isFinite(curr) &&
+      curr >= 0
+    ) {
+      diffSum += Math.abs(curr - prev);
+      pairCount += 1;
+    }
+  }
+
+  if (pairCount === 0) return null;
+  return Number((diffSum / pairCount).toFixed(1));
+}
+
+/**
+ * Computes normalized 0..100 position of `latestMs` within `[minMs, maxMs]`.
+ */
+export function getLatencyRangePosition(
+  latestMs: number | null | undefined,
+  minMs: number | null | undefined,
+  maxMs: number | null | undefined
+): number | null {
+  if (
+    latestMs === null ||
+    latestMs === undefined ||
+    !Number.isFinite(latestMs) ||
+    latestMs < 0 ||
+    minMs === null ||
+    minMs === undefined ||
+    !Number.isFinite(minMs) ||
+    maxMs === null ||
+    maxMs === undefined ||
+    !Number.isFinite(maxMs)
+  ) {
+    return null;
+  }
+  const span = maxMs - minMs;
+  if (span <= 0.05) return 50;
+  return Math.max(0, Math.min(100, Math.round(((latestMs - minMs) / span) * 100)));
+}
+
+// ============================================================================
+// CPU Steal Monitor Alignment & Visual Scaling
+// ============================================================================
+
+export function parseCpuStealMultiplier(raw?: number | string | null): number {
+  if (raw === undefined || raw === null || raw === '') return 10;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num <= 0) return 10;
+  return Math.max(1, Math.min(50, Math.round(num)));
+}
+
+/**
+ * Aligns 2-minute `[from, time]` CPU Steal plugin intervals onto historical load
+ * chart timestamps using time-weighted overlap. Intervals without sufficient
+ * observed coverage stay `null` rather than emitting fake zeroes.
+ */
+export function alignStealToTimeline(
+  times: string[],
+  samples: StealSample[],
+  bucketMs: number
+): (number | null)[] {
+  if (times.length === 0) return [];
+  if (samples.length === 0) return times.map(() => null);
+
+  const validSamples = samples
+    .filter(
+      (s) =>
+        Number.isFinite(s.from) &&
+        Number.isFinite(s.time) &&
+        s.time > s.from &&
+        Number.isFinite(s.value) &&
+        s.value >= 0
+    )
+    .sort((a, b) => a.from - b.from);
+
+  if (validSamples.length === 0) return times.map(() => null);
+
+  const effectiveWindow = Math.max(bucketMs, 60_000);
+  const halfWindow = effectiveWindow / 2;
+  const minCoverage = effectiveWindow * 0.4;
+
+  return times.map((iso) => {
+    const center = Date.parse(iso);
+    if (Number.isNaN(center)) return null;
+
+    const winStart = center - halfWindow;
+    const winEnd = center + halfWindow;
+
+    let weightedSum = 0;
+    let totalOverlap = 0;
+
+    for (const s of validSamples) {
+      if (s.time <= winStart) continue;
+      if (s.from >= winEnd) break;
+      const overlap = Math.min(winEnd, s.time) - Math.max(winStart, s.from);
+      if (overlap > 0) {
+        weightedSum += overlap * Math.max(0, Math.min(100, s.value));
+        totalOverlap += overlap;
+      }
+    }
+
+    if (totalOverlap < minCoverage || totalOverlap <= 0) {
+      return null;
+    }
+
+    return Number((weightedSum / totalOverlap).toFixed(2));
+  });
+}
+
+export function scaleStealForChart(
+  realSteal: number | null | undefined,
+  multiplier: number
+): number | null {
+  if (realSteal === null || realSteal === undefined || !Number.isFinite(realSteal)) {
+    return null;
+  }
+  const safeMult = Number.isFinite(multiplier) && multiplier > 0 ? multiplier : 1;
+  return Number(Math.min(100, Math.max(0, realSteal * safeMult)).toFixed(2));
+}
+

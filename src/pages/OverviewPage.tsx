@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { komariApi } from '../services/komariApi';
 import type {
+  EarthViewMode,
   FleetExpenseSummary,
   FleetSummaryStats,
   LoadHistoryRecord,
   NodeNetSample,
+  NodeStealSummary,
+  PingTaskSummary,
   RegionSummary,
   ServerOverviewItem,
   ServerViewMode,
@@ -29,6 +32,8 @@ interface OverviewPageProps {
   regions: RegionSummary[];
   nodeNetHistory: Record<string, NodeNetSample[]>;
   fleetNetHistory: NodeNetSample[];
+  nodePingSummaries: Record<string, PingTaskSummary[]>;
+  nodeStealSummaries: Record<string, NodeStealSummary>;
   fleetStats: FleetSummaryStats;
   expenseSummary: FleetExpenseSummary;
   loading: boolean;
@@ -38,6 +43,8 @@ interface OverviewPageProps {
   lastUpdated: string | null;
   supportedRanges: TimeRangeHours[];
   defaultViewMode: ServerViewMode;
+  earthViewMode: EarthViewMode;
+  offlineNodesLast: boolean;
   onSelectServer: (uuid: string) => void;
 }
 
@@ -48,6 +55,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   regions,
   nodeNetHistory,
   fleetNetHistory,
+  nodePingSummaries,
+  nodeStealSummaries,
   fleetStats,
   expenseSummary,
   loading,
@@ -57,6 +66,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   lastUpdated,
   supportedRanges,
   defaultViewMode,
+  earthViewMode,
+  offlineNodesLast,
   onSelectServer,
 }) => {
   const [rangeHours, setRangeHours] = useState<TimeRangeHours>(24);
@@ -234,6 +245,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           regions={regions}
           fleetNetHistory={fleetNetHistory}
           selectedRegion={selectedRegion}
+          earthViewMode={earthViewMode}
           onSelectRegion={setSelectedRegion}
         />
       )}
@@ -243,6 +255,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         <ServerDirectory
           servers={servers}
           nodeNetHistory={nodeNetHistory}
+          nodePingSummaries={nodePingSummaries}
+          nodeStealSummaries={nodeStealSummaries}
           groups={groups}
           tags={tags}
           regionCode={selectedRegion}
@@ -251,6 +265,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           showPrivateIp={showPrivateIp}
           showPrice
           showTags
+          offlineNodesLast={offlineNodesLast}
           defaultViewMode={defaultViewMode}
           pageSize={24}
           onSelectServer={onSelectServer}

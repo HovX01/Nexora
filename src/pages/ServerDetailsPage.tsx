@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
@@ -13,28 +14,42 @@ import {
 import { komariApi } from '../services/komariApi';
 import type {
   LoadHistoryRecord,
+  NodeStealSummary,
+  PingHistoryResponse,
   ServerOverviewItem,
+  StealSample,
   ThemeMode,
   TimeRangeHours,
 } from '../types/komari';
 import { cn } from '../utils/cn';
 import {
+  alignStealToTimeline,
+  buildPingChartSeries,
+  buildPingTaskSummaries,
+  computeProbeJitterMs,
   extractCountryCode,
   formatBillingCycleLabel,
   formatBytes,
   formatExpirationInfo,
+  formatLatencyMs,
   formatNodePriceDisplay,
   formatRelativeHeartbeat,
   formatSpeed,
   formatTrafficLimitTypeLabel,
   formatUptime,
+  getHistoryBucketMs,
+  getLatencyTone,
   mergeHistoryWithLiveSamples,
+  parseCpuStealMultiplier,
+  scaleStealForChart,
 } from '../utils/telemetry';
-import { MonitoringChart } from '../components/charts/MonitoringChart';
+import { MonitoringChart, type ChartSeriesDef } from '../components/charts/MonitoringChart';
 import { TimeRangeSelector } from '../components/charts/TimeRangeSelector';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { Button } from '../components/ui/Button';
 import { CountryFlag } from '../components/ui/CountryFlag';
+import { LoadingSkeleton } from '../components/ui/FeedbackStates';
+import { LatencyBeacon, LatencyProbeWave } from '../components/ui/LatencyVisuals';
 import { ResourceProgress } from '../components/ui/ResourceProgress';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { TelemetryGauge } from '../components/ui/TelemetryGauge';
@@ -47,8 +62,32 @@ interface ServerDetailsPageProps {
   showTags: boolean;
   lastUpdated: string | null;
   supportedRanges: TimeRangeHours[];
+  pingPreserveHours?: number;
+  showLatencyMonitor?: boolean;
+  stealSummary?: NodeStealSummary | null;
+  enableCpuSteal?: boolean;
+  cpuStealMultiplier?: number | string;
+  cpuStealDefaultVisible?: boolean;
   onBack: () => void;
 }
+
+const PING_PALETTE_LIGHT = [
+  '#2563EB', // blue
+  '#059669', // emerald
+  '#D97706', // amber
+  '#7C3AED', // violet
+  '#DC2626', // red
+  '#0891B2', // cyan
+];
+
+const PING_PALETTE_DARK = [
+  '#60A5FA',
+  '#34D399',
+  '#FBBF24',
+  '#A78BFA',
+  '#F87171',
+  '#22D3EE',
+];
 
 export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
   server,
@@ -58,6 +97,12 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
   showTags,
   lastUpdated,
   supportedRanges,
+  pingPreserveHours,
+  showLatencyMonitor = true,
+  stealSummary = null,
+  enableCpuSteal = true,
+  cpuStealMultiplier = 10,
+  cpuStealDefaultVisible = true,
   onBack,
 }) => {
   const { node, online, live, parsedTags } = server;
@@ -66,6 +111,14 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
   const [liveSamples, setLiveSamples] = useState<LoadHistoryRecord[]>([]);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(true);
   const [historyError, setHistoryError] = useState<string | null>(null);
+
+  const [stealSamples, setStealSamples] = useState<StealSample[]>([]);
+  const [pingResponse, setPingResponse] = useState<PingHistoryResponse>({
+    tasks: [],
+    records: [],
+  });
+  const [loadingPing, setLoadingPing] = useState<boolean>(false);
+  const [pingError, setPingError] = useState<string | null>(null);
 
   const priceInfo = formatNodePriceDisplay(node.price, node.currency, node.billing_cycle);
   const expInfo = formatExpirationInfo(node.expired_at, node.auto_renewal);
@@ -152,30 +205,153 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
     [node.uuid, node.mem_total, node.disk_total]
   );
 
-  useEffect(() => {
-    void fetchHistory(rangeHours, false);
-  }, [rangeHours, fetchHistory]);
+  const effectivePingHours: TimeRangeHours = useMemo(() => {
+    const baseHours = rangeHours <= 0 ? 1 : rangeHours;
+    if (
+      typeof pingPreserveHours === 'number' &&
+      Number.isFinite(pingPreserveHours) &&
+      pingPreserveHours > 0 &&
+      baseHours > pingPreserveHours
+    ) {
+      const candidates = ([720, 168, 24, 6, 1] as TimeRangeHours[]).filter(
+        (h) => h <= pingPreserveHours
+      );
+      return candidates[0] ?? 1;
+    }
+    return baseHours as TimeRangeHours;
+  }, [rangeHours, pingPreserveHours]);
+
+  const fetchStealHistory = useCallback(
+    async (hours: TimeRangeHours) => {
+      if (!enableCpuSteal) {
+        setStealSamples([]);
+        return;
+      }
+      const spanHours = hours <= 0 ? 1 : hours;
+      const toMs = Date.now();
+      const fromMs = toMs - spanHours * 3600 * 1000;
+      const res = await komariApi.getCpuStealHistory(node.uuid, fromMs, toMs);
+      setStealSamples(res?.samples ?? []);
+    },
+    [node.uuid, enableCpuSteal]
+  );
+
+  const fetchPingHistory = useCallback(
+    async (hours: TimeRangeHours, silent = false) => {
+      if (!showLatencyMonitor) {
+        setPingResponse({ tasks: [], records: [] });
+        setLoadingPing(false);
+        setPingError(null);
+        return;
+      }
+      if (!silent) {
+        setLoadingPing(true);
+        setPingError(null);
+      }
+      try {
+        const res = await komariApi.getPingHistory(node.uuid, hours);
+        setPingResponse(res);
+        setPingError(null);
+      } catch (err) {
+        if (!silent) {
+          setPingError(
+            err instanceof Error ? err.message : 'Unable to fetch ping latency records.'
+          );
+        }
+      } finally {
+        if (!silent) {
+          setLoadingPing(false);
+        }
+      }
+    },
+    [node.uuid, showLatencyMonitor]
+  );
 
   useEffect(() => {
-    if (rangeHours <= 0) return;
+    void fetchHistory(rangeHours, false);
+    void fetchStealHistory(rangeHours);
+  }, [rangeHours, fetchHistory, fetchStealHistory]);
+
+  useEffect(() => {
+    void fetchPingHistory(effectivePingHours, false);
+  }, [effectivePingHours, fetchPingHistory]);
+
+  useEffect(() => {
     const refreshMs = rangeHours <= 1 ? 60 * 1000 : 180 * 1000;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        void fetchHistory(rangeHours, true);
+        if (rangeHours > 0) {
+          void fetchHistory(rangeHours, true);
+        }
+        void fetchStealHistory(rangeHours);
+        void fetchPingHistory(effectivePingHours, true);
       }
     }, refreshMs);
     return () => window.clearInterval(timer);
-  }, [rangeHours, fetchHistory]);
+  }, [rangeHours, effectivePingHours, fetchHistory, fetchStealHistory, fetchPingHistory]);
 
   const effectiveRecords = useMemo(
     () => mergeHistoryWithLiveSamples(records, liveSamples, rangeHours),
     [records, liveSamples, rangeHours]
   );
 
-  const cpuData = useMemo(
-    () => effectiveRecords.map((r) => ({ time: r.time, cpu: r.cpu })),
-    [effectiveRecords]
+  const multiplier = useMemo(
+    () => parseCpuStealMultiplier(cpuStealMultiplier),
+    [cpuStealMultiplier]
   );
+
+  const alignedSteal = useMemo(() => {
+    if (!enableCpuSteal || stealSamples.length === 0 || effectiveRecords.length === 0) {
+      return [] as (number | null)[];
+    }
+    return alignStealToTimeline(
+      effectiveRecords.map((r) => r.time),
+      stealSamples,
+      getHistoryBucketMs(rangeHours)
+    );
+  }, [enableCpuSteal, stealSamples, effectiveRecords, rangeHours]);
+
+  const hasStealData = useMemo(
+    () => alignedSteal.some((v) => v !== null),
+    [alignedSteal]
+  );
+
+  const latestStealValue = useMemo(() => {
+    for (let i = alignedSteal.length - 1; i >= 0; i--) {
+      const val = alignedSteal[i];
+      if (val !== null) return val;
+    }
+    if (stealSamples.length > 0) {
+      return stealSamples[stealSamples.length - 1].value;
+    }
+    return stealSummary?.latest ?? null;
+  }, [alignedSteal, stealSamples, stealSummary]);
+
+  const maxStealValue = useMemo(() => {
+    const finite = alignedSteal.filter((v): v is number => v !== null);
+    if (finite.length > 0) return Math.max(...finite);
+    if (stealSamples.length > 0) return Math.max(...stealSamples.map((s) => s.value));
+    return stealSummary?.max ?? null;
+  }, [alignedSteal, stealSamples, stealSummary]);
+
+  const cpuData = useMemo(
+    () =>
+      effectiveRecords.map((r, idx) => {
+        const realSteal = hasStealData ? alignedSteal[idx] ?? null : null;
+        return {
+          time: r.time,
+          cpu: r.cpu,
+          ...(hasStealData
+            ? {
+                stealScaled: scaleStealForChart(realSteal, multiplier),
+                stealReal: realSteal,
+              }
+            : {}),
+        };
+      }),
+    [effectiveRecords, hasStealData, alignedSteal, multiplier]
+  );
+
   const memData = useMemo(
     () => effectiveRecords.map((r) => ({ time: r.time, ram: r.ram_percent })),
     [effectiveRecords]
@@ -198,11 +374,53 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
     [effectiveRecords]
   );
 
+  const pingSummaries = useMemo(
+    () => buildPingTaskSummaries(pingResponse),
+    [pingResponse]
+  );
+
+  const { latencyData, lossData } = useMemo(
+    () => buildPingChartSeries(pingResponse, pingSummaries, effectivePingHours),
+    [pingResponse, pingSummaries, effectivePingHours]
+  );
+
+  const pingPalette = theme === 'dark' ? PING_PALETTE_DARK : PING_PALETTE_LIGHT;
+
+  const pingChartSeries: ChartSeriesDef[] = useMemo(
+    () =>
+      pingSummaries.map((task, idx) => ({
+        dataKey: `task_${task.taskId}`,
+        label: task.name,
+        color: pingPalette[idx % pingPalette.length],
+        toggleable: true,
+        defaultVisible: true,
+      })),
+    [pingSummaries, pingPalette]
+  );
+
   const primaryColor = theme === 'dark' ? '#E4E4E7' : '#18181B';
+  const stealColor = theme === 'dark' ? '#A78BFA' : '#7C3AED';
   const successColor = theme === 'dark' ? '#22C55E' : '#16A34A';
   const warningColor = theme === 'dark' ? '#F59E0B' : '#D97706';
   const upColor = theme === 'dark' ? '#F97316' : '#EA580C';
   const downColor = theme === 'dark' ? '#3B82F6' : '#2563EB';
+
+  const cpuSeries: ChartSeriesDef[] = useMemo(() => {
+    const base: ChartSeriesDef[] = [{ dataKey: 'cpu', label: 'CPU %', color: primaryColor }];
+    if (hasStealData) {
+      base.push({
+        dataKey: 'stealScaled',
+        displayDataKey: 'stealReal',
+        label: multiplier > 1 ? `Steal (×${multiplier})` : 'Steal %',
+        color: stealColor,
+        dashed: true,
+        toggleable: true,
+        defaultVisible: cpuStealDefaultVisible,
+        valueFormatter: (v) => `${v.toFixed(2)}%`,
+      });
+    }
+    return base;
+  }, [primaryColor, stealColor, hasStealData, multiplier, cpuStealDefaultVisible]);
 
   return (
     <div className="space-y-6">
@@ -440,7 +658,12 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-3 gap-3 border-t border-[#F0EEE9] dark:border-[#222226] pt-4">
+          <div
+            className={cn(
+              'mt-5 grid gap-3 border-t border-[#F0EEE9] dark:border-[#222226] pt-4',
+              latestStealValue !== null ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+            )}
+          >
             <div>
               <div className="text-[11px] font-medium text-[#71717A] dark:text-[#A1A1AA]">
                 Load (1m / 5m / 15m)
@@ -467,6 +690,31 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
                 {live ? `${live.connections.tcp} / ${live.connections.udp}` : '0 / 0'}
               </div>
             </div>
+            {latestStealValue !== null && (
+              <div data-testid="details-cpu-steal-stat">
+                <div className="text-[11px] font-medium text-[#71717A] dark:text-[#A1A1AA]">
+                  CPU Steal
+                </div>
+                <div className="mt-1 flex items-baseline gap-1.5 font-mono text-sm font-semibold tabular-nums">
+                  <span
+                    className={cn(
+                      latestStealValue >= 5
+                        ? 'text-[#DC2626] dark:text-[#EF4444]'
+                        : latestStealValue >= 2
+                          ? 'text-[#D97706] dark:text-[#F59E0B]'
+                          : 'text-[#7C3AED] dark:text-[#A78BFA]'
+                    )}
+                  >
+                    {latestStealValue.toFixed(2)}%
+                  </span>
+                  {maxStealValue !== null && (
+                    <span className="text-[11px] font-normal text-[#71717A] dark:text-[#A1A1AA]">
+                      max {maxStealValue.toFixed(1)}%
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </section>
       </div>
@@ -602,9 +850,13 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <MonitoringChart
             title="CPU Usage"
-            subtitle="Historical processor utilization"
+            subtitle={
+              hasStealData
+                ? 'Historical processor utilization & hypervisor CPU steal'
+                : 'Historical processor utilization'
+            }
             data={cpuData}
-            series={[{ dataKey: 'cpu', label: 'CPU %', color: primaryColor }]}
+            series={cpuSeries}
             hours={rangeHours}
             theme={theme}
             yAxisUnit="%"
@@ -677,6 +929,157 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
           />
         </div>
       </section>
+
+      {/* Configured Ping Latency & Packet Loss Section */}
+      {showLatencyMonitor && (loadingPing || pingSummaries.length > 0 || pingError) && (
+        <section
+          aria-label="Latency and packet loss monitoring"
+          className="space-y-4"
+          data-testid="details-latency-section"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Activity className="h-4 w-4 text-[#71717A] dark:text-[#A1A1AA]" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-[#171717] dark:text-[#F4F4F5]">
+                Latency &amp; Packet Loss
+              </h2>
+            </div>
+            {pingSummaries.length > 0 && (
+              <span className="font-mono text-[11px] tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
+                {pingSummaries.length} configured{' '}
+                {pingSummaries.length === 1 ? 'probe' : 'probes'}
+                {rangeHours <= 0 ? ' · 1h window' : ''}
+              </span>
+            )}
+          </div>
+
+          {loadingPing && pingSummaries.length === 0 ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <LoadingSkeleton key={i} className="h-36 rounded-xl" />
+              ))}
+            </div>
+          ) : pingSummaries.length > 0 ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {pingSummaries.map((probe, idx) => {
+                const probeColor = pingPalette[idx % pingPalette.length];
+                const tone = getLatencyTone(probe.latestMs, probe.lossPercent);
+                const probeActive = online && probe.latestMs !== null;
+                const jitterMs = computeProbeJitterMs(probe.recentValues);
+
+                return (
+                  <div
+                    key={probe.taskId}
+                    className="flex flex-col justify-between rounded-xl border border-[#E8E6E1] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#151518] p-4 transition-colors hover:border-[#D4D2CC] dark:hover:border-[#3F3F46]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <LatencyBeacon color={probeColor} active={probeActive} size="md" />
+                          <span className="truncate text-xs font-semibold text-[#171717] dark:text-[#F4F4F5]">
+                            {probe.name}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 truncate pl-4 font-mono text-[11px] text-[#71717A] dark:text-[#A1A1AA]">
+                          {probe.type.toUpperCase()}
+                          {probe.target ? ` · ${probe.target}` : ''}
+                        </div>
+                      </div>
+                      {probe.latestMs !== null ? (
+                        <AnimatedNumber
+                          value={probe.latestMs}
+                          format={(v) => formatLatencyMs(v)}
+                          className={cn(
+                            'shrink-0 font-mono text-sm font-semibold tabular-nums',
+                            tone === 'danger'
+                              ? 'text-[#DC2626] dark:text-[#EF4444]'
+                              : tone === 'warning'
+                                ? 'text-[#D97706] dark:text-[#F59E0B]'
+                                : 'text-[#171717] dark:text-[#F4F4F5]'
+                          )}
+                        />
+                      ) : (
+                        <span className="shrink-0 font-mono text-sm font-semibold text-[#DC2626] dark:text-[#EF4444]">
+                          Timeout
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Animated RTT waveform & Min/Max spread meter */}
+                    <div className="mt-3">
+                      <LatencyProbeWave
+                        values={probe.recentValues}
+                        color={probeColor}
+                        active={probeActive}
+                        latestMs={probe.latestMs}
+                        minMs={probe.minMs}
+                        maxMs={probe.maxMs}
+                      />
+                    </div>
+
+                    {/* Summary telemetry row */}
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-[#F0EEE9] dark:border-[#222226] pt-2.5 font-mono text-[11px] tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
+                      <div className="flex items-center gap-1.5">
+                        <span>Avg {formatLatencyMs(probe.avgMs)}</span>
+                        {jitterMs !== null && (
+                          <>
+                            <span className="opacity-40">·</span>
+                            <span>Jitter {jitterMs.toFixed(1)} ms</span>
+                          </>
+                        )}
+                      </div>
+                      <span
+                        className={cn(
+                          probe.lossPercent >= 5
+                            ? 'font-medium text-[#DC2626] dark:text-[#EF4444]'
+                            : probe.lossPercent > 0
+                              ? 'font-medium text-[#D97706] dark:text-[#F59E0B]'
+                              : ''
+                        )}
+                      >
+                        {probe.lossPercent.toFixed(1)}% loss
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <MonitoringChart
+              title="Ping Latency"
+              subtitle="Round-trip response time per configured probe (click legend to toggle)"
+              data={latencyData}
+              series={pingChartSeries}
+              hours={effectivePingHours}
+              theme={theme}
+              yAxisUnit=" ms"
+              valueFormatter={(v) => formatLatencyMs(v)}
+              loading={loadingPing}
+              error={pingError}
+              animateOnChange
+              onRetry={() => void fetchPingHistory(effectivePingHours)}
+            />
+
+            <MonitoringChart
+              title="Packet Loss"
+              subtitle="Drop ratio per interval across configured probes"
+              data={lossData}
+              series={pingChartSeries}
+              hours={effectivePingHours}
+              theme={theme}
+              yAxisUnit="%"
+              yAxisDomain={[0, 100]}
+              valueFormatter={(v) => `${v.toFixed(1)}%`}
+              loading={loadingPing}
+              error={pingError}
+              animateOnChange
+              onRetry={() => void fetchPingHistory(effectivePingHours)}
+            />
+          </div>
+        </section>
+      )}
     </div>
   );
 };

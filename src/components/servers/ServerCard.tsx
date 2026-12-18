@@ -1,26 +1,36 @@
 import React from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import type { NodeNetSample, ServerOverviewItem } from '../../types/komari';
+import type {
+  NodeNetSample,
+  NodeStealSummary,
+  PingTaskSummary,
+  ServerOverviewItem,
+} from '../../types/komari';
 import { cn } from '../../utils/cn';
 import {
   extractCountryCode,
   formatBytes,
   formatExpirationInfo,
+  formatLatencyMs,
   formatNodePriceDisplay,
   formatShortCpuName,
   formatShortOsName,
   formatSpeed,
   formatTrafficLimitTypeLabel,
   formatUptime,
+  getLatencyTone,
   getResourceSeverity,
 } from '../../utils/telemetry';
 import { AnimatedNumber } from '../ui/AnimatedNumber';
 import { CountryFlag } from '../ui/CountryFlag';
+import { LatencyBeacon, LatencyMiniWave } from '../ui/LatencyVisuals';
 import { NetSparkline, TickMeter } from '../ui/ResourceVisuals';
 
 interface ServerCardProps {
   item: ServerOverviewItem;
   netSamples?: NodeNetSample[];
+  pingSummaries?: PingTaskSummary[];
+  stealSummary?: NodeStealSummary | null;
   showPrivateIp?: boolean;
   showPrice?: boolean;
   showTags?: boolean;
@@ -36,8 +46,19 @@ function getMetricTextTone(percent: number, active: boolean): string {
 }
 
 export const ServerCard: React.FC<ServerCardProps> = React.memo(
-  ({ item, netSamples = [], showPrice = true, onSelect }) => {
+  ({
+    item,
+    netSamples = [],
+    pingSummaries = [],
+    stealSummary = null,
+    showPrice = true,
+    onSelect,
+  }) => {
     const { node, online, live } = item;
+    const stealLatest =
+      online && stealSummary?.latest !== null && stealSummary?.latest !== undefined
+        ? stealSummary.latest
+        : null;
     const countryCode = extractCountryCode(node.region, node.country_code);
     const shortOs = formatShortOsName(node.os);
     const shortCpu = formatShortCpuName(node.cpu_name);
@@ -95,7 +116,7 @@ export const ServerCard: React.FC<ServerCardProps> = React.memo(
             {/* CPU */}
             <div
               className="min-w-0 space-y-1.5"
-              title={`${node.cpu_name} (${node.cpu_cores} cores) · Load ${item.load1.toFixed(2)}`}
+              title={`${node.cpu_name} (${node.cpu_cores} cores) · Load ${item.load1.toFixed(2)}${stealLatest !== null ? ` · Steal ${stealLatest.toFixed(2)}%` : ''}`}
             >
               <div className="flex items-baseline justify-between gap-1 text-[11px]">
                 <span className="text-[#52525B] dark:text-[#A1A1AA] truncate">
@@ -114,8 +135,23 @@ export const ServerCard: React.FC<ServerCardProps> = React.memo(
                 />
               </div>
               <TickMeter value={item.cpuPercent} active={online} label="CPU utilization" />
-              <div className="truncate font-mono text-[10px] tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
-                {shortCpu}
+              <div className="flex items-center justify-between gap-1.5 font-mono text-[10px] tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
+                <span className="truncate">{shortCpu}</span>
+                {stealLatest !== null && (
+                  <span
+                    className={cn(
+                      'shrink-0 whitespace-nowrap',
+                      stealLatest >= 5
+                        ? 'font-semibold text-[#DC2626] dark:text-[#EF4444]'
+                        : stealLatest >= 2
+                          ? 'font-medium text-[#D97706] dark:text-[#F59E0B]'
+                          : 'text-[#8B5CF6] dark:text-[#A78BFA]'
+                    )}
+                    data-testid={`card-steal-${node.uuid}`}
+                  >
+                    St {stealLatest.toFixed(1)}%
+                  </span>
+                )}
               </div>
             </div>
 
@@ -239,6 +275,72 @@ export const ServerCard: React.FC<ServerCardProps> = React.memo(
               />
             </div>
           </div>
+
+          {/* Configured Ping / Latency Probes */}
+          {pingSummaries.length > 0 && (
+            <div
+              className="mt-2.5 space-y-2 border-t border-[#F0EEE9] dark:border-[#222226] pt-2.5"
+              data-testid={`card-pings-${node.uuid}`}
+            >
+              {pingSummaries.map((probe) => {
+                const tone = getLatencyTone(probe.latestMs, probe.lossPercent);
+                const probeActive = online && probe.latestMs !== null;
+                return (
+                  <div
+                    key={probe.taskId}
+                    className="space-y-1"
+                    title={`${probe.name}${probe.target ? ` (${probe.target})` : ''} · Avg ${formatLatencyMs(probe.avgMs)} · Loss ${probe.lossPercent.toFixed(1)}%`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[#52525B] dark:text-[#A1A1AA]">
+                        <LatencyBeacon tone={tone} active={probeActive} size="sm" />
+                        <span className="truncate">{probe.name}</span>
+                      </span>
+
+                      <span className="flex shrink-0 items-center justify-end gap-1.5 font-mono tabular-nums whitespace-nowrap">
+                        {probe.lossPercent > 0 && (
+                          <span
+                            className={cn(
+                              'text-[10px]',
+                              probe.lossPercent >= 5
+                                ? 'text-[#DC2626] dark:text-[#EF4444]'
+                                : 'text-[#D97706] dark:text-[#F59E0B]'
+                            )}
+                          >
+                            {probe.lossPercent.toFixed(0)}% loss
+                          </span>
+                        )}
+                        {probe.latestMs !== null ? (
+                          <AnimatedNumber
+                            value={probe.latestMs}
+                            format={(v) => formatLatencyMs(v)}
+                            className={cn(
+                              'font-medium',
+                              tone === 'danger'
+                                ? 'text-[#DC2626] dark:text-[#EF4444]'
+                                : tone === 'warning'
+                                  ? 'text-[#D97706] dark:text-[#F59E0B]'
+                                  : 'text-[#171717] dark:text-[#F4F4F5]'
+                            )}
+                          />
+                        ) : (
+                          <span className="font-medium text-[#DC2626] dark:text-[#EF4444]">
+                            Timeout
+                          </span>
+                        )}
+                      </span>
+                    </div>
+
+                    <LatencyMiniWave
+                      values={probe.recentValues}
+                      tone={tone}
+                      active={probeActive}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {/* Quiet Billing & Expiry Footer */}
           {showPrice && (

@@ -6,9 +6,12 @@ import type {
   KomariNode,
   KomariPublicSettings,
   LoadHistoryRecord,
-  PingRecord,
+  NodeStealSummary,
+  PingHistoryResponse,
+  StealSample,
   TimeRangeHours,
 } from '../types/komari';
+import { normalizePingHistoryResponse } from '../utils/telemetry';
 
 export class ApiError extends Error {
   status: number;
@@ -221,11 +224,119 @@ export const komariApi = {
     return normalized;
   },
 
-  async getPingHistory(uuid: string, hours: TimeRangeHours): Promise<PingRecord[]> {
+  async getPingHistory(uuid: string, hours: TimeRangeHours): Promise<PingHistoryResponse> {
     const params = new URLSearchParams({ uuid, hours: String(hours) });
-    const res = await requestJson<KomariApiResponse<{ records: PingRecord[] }>>(
-      `/api/records/ping?${params.toString()}`
-    );
-    return Array.isArray(res.data?.records) ? res.data.records : [];
+    const raw = await requestJson<unknown>(`/api/records/ping?${params.toString()}`);
+    return normalizePingHistoryResponse(raw);
+  },
+
+  /**
+   * Optional read-only integration with `komari-plugin-cpu-steal-monitor`.
+   * Gracefully returns null when the plugin is absent, disabled, or blocked.
+   */
+  async getCpuStealHistory(
+    uuid: string,
+    fromMs: number,
+    toMs: number
+  ): Promise<{ intervalSeconds: number; samples: StealSample[] } | null> {
+    try {
+      const params = new URLSearchParams({
+        uuid,
+        from: String(Math.floor(fromMs)),
+        to: String(Math.floor(toMs)),
+      });
+      const response = await fetch(`/api/plugin/cpu-steal-monitor/v1/history?${params.toString()}`, {
+        credentials: 'include',
+      });
+      if (!response.ok) return null;
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) return null;
+
+      const raw = (await response.json()) as Record<string, unknown> | null;
+      if (!raw || typeof raw !== 'object') return null;
+
+      const payload =
+        raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data)
+          ? (raw.data as Record<string, unknown>)
+          : raw;
+
+      const rawSamples = Array.isArray(payload.samples) ? payload.samples : [];
+      const samples: StealSample[] = [];
+      for (const item of rawSamples) {
+        if (!item || typeof item !== 'object') continue;
+        const s = item as Record<string, unknown>;
+        const from = Number(s.from);
+        const time = Number(s.time);
+        const value = Number(s.value);
+        if (Number.isFinite(from) && Number.isFinite(time) && time > from && Number.isFinite(value)) {
+          samples.push({
+            from,
+            time,
+            value: Math.max(0, Math.min(100, Number(value.toFixed(2)))),
+          });
+        }
+      }
+
+      return {
+        intervalSeconds: Number(payload.intervalSeconds) || 120,
+        samples,
+      };
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Optional batch summary lookup from `komari-plugin-cpu-steal-monitor`.
+   * Gracefully returns {} when the plugin is not installed.
+   */
+  async getCpuStealSummary(
+    uuids: string[],
+    fromMs: number,
+    toMs: number
+  ): Promise<Record<string, NodeStealSummary>> {
+    if (uuids.length === 0) return {};
+    try {
+      const params = new URLSearchParams({
+        uuids: uuids.join(','),
+        from: String(Math.floor(fromMs)),
+        to: String(Math.floor(toMs)),
+      });
+      const response = await fetch(`/api/plugin/cpu-steal-monitor/v1/summary?${params.toString()}`, {
+        credentials: 'include',
+      });
+      if (!response.ok) return {};
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) return {};
+
+      const raw = (await response.json()) as Record<string, unknown> | null;
+      if (!raw || typeof raw !== 'object') return {};
+
+      const payload =
+        raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data)
+          ? (raw.data as Record<string, unknown>)
+          : raw;
+
+      const rawNodes = Array.isArray(payload.nodes) ? payload.nodes : [];
+      const out: Record<string, NodeStealSummary> = {};
+      for (const item of rawNodes) {
+        if (!item || typeof item !== 'object') continue;
+        const n = item as Record<string, unknown>;
+        const uuid = typeof n.uuid === 'string' ? n.uuid : '';
+        if (!uuid) continue;
+        out[uuid] = {
+          uuid,
+          latest: typeof n.latest === 'number' && Number.isFinite(n.latest) ? n.latest : null,
+          average: typeof n.average === 'number' && Number.isFinite(n.average) ? n.average : null,
+          max: typeof n.max === 'number' && Number.isFinite(n.max) ? n.max : null,
+          sampleCount: Number(n.sampleCount) || 0,
+          observedSeconds: Number(n.observedSeconds) || 0,
+          coverageRatio: Number(n.coverageRatio) || 0,
+        };
+      }
+      return out;
+    } catch {
+      return {};
+    }
   },
 };

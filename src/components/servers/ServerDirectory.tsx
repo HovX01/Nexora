@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutGrid, List, Server as ServerIcon } from 'lucide-react';
 import type {
   NodeNetSample,
+  NodeStealSummary,
+  PingTaskSummary,
   ServerOverviewItem,
   ServerSortField,
   ServerStatusFilter,
@@ -25,6 +27,8 @@ import { ServerTable } from './ServerTable';
 interface ServerDirectoryProps {
   servers: ServerOverviewItem[];
   nodeNetHistory?: Record<string, NodeNetSample[]>;
+  nodePingSummaries?: Record<string, PingTaskSummary[]>;
+  nodeStealSummaries?: Record<string, NodeStealSummary>;
   groups: string[];
   tags: string[];
   regionCode?: string;
@@ -33,6 +37,7 @@ interface ServerDirectoryProps {
   showPrivateIp?: boolean;
   showPrice?: boolean;
   showTags?: boolean;
+  offlineNodesLast?: boolean;
   defaultViewMode?: ServerViewMode;
   pageSize?: number;
   initialGroup?: string;
@@ -42,6 +47,8 @@ interface ServerDirectoryProps {
 export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
   servers,
   nodeNetHistory = {},
+  nodePingSummaries = {},
+  nodeStealSummaries = {},
   groups,
   tags,
   regionCode = 'all',
@@ -50,6 +57,7 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
   showPrivateIp = false,
   showPrice = true,
   showTags = true,
+  offlineNodesLast = false,
   defaultViewMode = 'cards',
   pageSize = 24,
   initialGroup = 'all',
@@ -101,8 +109,19 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
         regionCode,
         sortBy,
         sortDir,
+        offlineNodesLast,
       }),
-    [servers, search, statusFilter, groupFilter, tagFilter, regionCode, sortBy, sortDir]
+    [
+      servers,
+      search,
+      statusFilter,
+      groupFilter,
+      tagFilter,
+      regionCode,
+      sortBy,
+      sortDir,
+      offlineNodesLast,
+    ]
   );
 
   const totalPages = Math.max(1, Math.ceil(filteredServers.length / pageSize));
@@ -339,6 +358,8 @@ export const ServerDirectory: React.FC<ServerDirectoryProps> = ({
                 key={item.node.uuid}
                 item={item}
                 netSamples={nodeNetHistory[item.node.uuid] ?? []}
+                pingSummaries={nodePingSummaries[item.node.uuid] ?? []}
+                stealSummary={nodeStealSummaries[item.node.uuid] ?? null}
                 showPrivateIp={showPrivateIp}
                 showPrice={showPrice}
                 showTags={showTags}

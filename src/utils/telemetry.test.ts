@@ -2,11 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   aggregateFleetLoadHistory,
+  alignStealToTimeline,
+  buildPingChartSeries,
+  buildPingTaskSummaries,
   canViewExpenseSummary,
   computeFleetExpenseSummary,
   computeFleetStats,
   computeMonthlyNormalizedPrice,
   computeNodeTrafficUsage,
+  computeProbeJitterMs,
   computeRegionSummaries,
   computeYearlyNormalizedPrice,
   deriveTelemetryAlerts,
@@ -18,6 +22,7 @@ import {
   formatBytes,
   formatCurrencyValue,
   formatExpirationInfo,
+  formatLatencyMs,
   formatNodePriceDisplay,
   formatPercent,
   formatRelativeHeartbeat,
@@ -26,9 +31,16 @@ import {
   formatSpeed,
   formatUptime,
   getCountryDisplayName,
+  getLatencyRangePosition,
   mergeHistoryWithLiveSamples,
   mergeNodesWithLive,
+  normalizePingHistoryResponse,
+  parseCpuStealMultiplier,
+  parseHomePingLineCount,
+  parseHomePingTaskOrder,
   parseNodeTags,
+  scaleStealForChart,
+  selectHomePingTasks,
 } from './telemetry';
 import type { KomariLiveMetrics, KomariNode } from '../types/komari';
 import { normalizeLoadHistoryRecord, parseKomariLivePayload } from '../services/komariApi';
@@ -511,3 +523,136 @@ test('extractCountryCode, formatShortOsName, computeRegionSummaries, and region 
   assert.equal(filteredByRegion.length, 1);
   assert.equal(filteredByRegion[0].node.uuid, 'n2');
 });
+
+test('offlineNodesLast puts offline nodes after online nodes across default and metric sorts', () => {
+  const mixedNodes = [mockNodes[2], mockNodes[0], mockNodes[1]]; // n3 (offline) first
+  const servers = mergeNodesWithLive(mixedNodes, ['n1', 'n2'], mockLive);
+
+  const defaultOfflineLast = filterAndSortServers(servers, {
+    search: '',
+    status: 'all',
+    group: 'all',
+    sortBy: 'default',
+    sortDir: 'asc',
+    offlineNodesLast: true,
+  });
+  assert.deepEqual(
+    defaultOfflineLast.map((s) => s.node.uuid),
+    ['n1', 'n2', 'n3']
+  );
+
+  const nameAscOfflineLast = filterAndSortServers(servers, {
+    search: '',
+    status: 'all',
+    group: 'all',
+    sortBy: 'name',
+    sortDir: 'asc',
+    offlineNodesLast: true,
+  });
+  // ci-hel-01 (n2) then prod-fra-01 (n1), then offline edge-sao-01 (n3)
+  assert.deepEqual(
+    nameAscOfflineLast.map((s) => s.node.uuid),
+    ['n2', 'n1', 'n3']
+  );
+});
+
+test('normalizePingHistoryResponse, buildPingTaskSummaries, selectHomePingTasks, and buildPingChartSeries handle stock Komari payloads', () => {
+  const stockPayload = {
+    status: 'success',
+    data: {
+      count: 6,
+      tasks: [
+        { id: 1, name: 'Cloudflare', type: 'icmp', target: '1.1.1.1' },
+        { id: 2, name: 'Tokyo IX', type: 'tcping', target: 'tyo.probe:443' },
+        { id: 3, name: 'US East', type: 'icmp', target: 'iad.probe' },
+      ],
+      records: [
+        { task_id: 1, time: '2026-12-18T10:00:00.000Z', value: 12.4, client: 'n1' },
+        { task_id: 1, time: '2026-12-18T10:01:00.000Z', value: 14.0, client: 'n1' },
+        { task_id: 2, time: '2026-12-18T10:00:00.000Z', value: -1, client: 'n1' },
+        { task_id: 2, time: '2026-12-18T10:01:00.000Z', value: 48.2, client: 'n1' },
+        { task_id: 3, time: '2026-12-18T10:00:00.000Z', value: 85.0, client: 'n1' },
+      ],
+    },
+  };
+
+  const normalized = normalizePingHistoryResponse(stockPayload);
+  assert.equal(normalized.tasks.length, 3);
+  assert.equal(normalized.records.length, 5);
+  const droppedRec = normalized.records.find((r) => r.task_id === 2 && r.latency_ms < 0);
+  assert.ok(droppedRec);
+  assert.equal(droppedRec.loss_percent, 100);
+  assert.equal(droppedRec.task_name, 'Tokyo IX');
+
+  const summaries = buildPingTaskSummaries(normalized);
+  assert.equal(summaries.length, 3);
+  assert.equal(summaries[0].latestMs, 14.0);
+  assert.equal(summaries[0].avgMs, 13.2);
+  assert.equal(summaries[0].lossPercent, 0);
+  assert.equal(summaries[1].lossPercent, 50); // 1 drop out of 2
+  assert.equal(summaries[1].latestMs, 48.2);
+
+  assert.equal(parseHomePingLineCount('3'), 3);
+  assert.equal(parseHomePingLineCount(99), 6);
+  assert.deepEqual(parseHomePingTaskOrder('[3, "Cloudflare"]'), ['3', 'Cloudflare']);
+
+  const pinned = selectHomePingTasks(summaries, 2, '[3, 1]', '');
+  assert.deepEqual(
+    pinned.map((s) => s.taskId),
+    [3, 1]
+  );
+
+  const fallbackOrder = selectHomePingTasks(summaries, 2, '[]', 'Tokyo IX, US East');
+  assert.deepEqual(
+    fallbackOrder.map((s) => s.taskId),
+    [2, 3]
+  );
+
+  assert.deepEqual(selectHomePingTasks(summaries, 0, '[1]', ''), []);
+
+  const { latencyData, lossData } = buildPingChartSeries(normalized, summaries, 1);
+  assert.equal(latencyData.length, 2);
+  // First bucket had task_2 timeout -> null latency, 100% loss
+  assert.equal(latencyData[0].task_2, null);
+  assert.equal(lossData[0].task_2, 100);
+  assert.equal(latencyData[1].task_2, 48.2);
+  assert.equal(formatLatencyMs(null), 'Timeout');
+  assert.equal(formatLatencyMs(12.34), '12.3 ms');
+
+  // Jitter & RTT range position helpers
+  assert.equal(computeProbeJitterMs([10, 12, 10, 14]), 2.7); // (2 + 2 + 4) / 3 = 2.666 -> 2.7
+  assert.equal(computeProbeJitterMs([10, null, 20, 23]), 3.0); // only (20,23) adjacent pair valid
+  assert.equal(computeProbeJitterMs([10, null, 20]), null); // no adjacent valid pair
+  assert.equal(getLatencyRangePosition(25, 10, 40), 50);
+  assert.equal(getLatencyRangePosition(10, 10, 10), 50);
+  assert.equal(getLatencyRangePosition(null, 10, 40), null);
+});
+
+test('alignStealToTimeline aligns 120s intervals with weighted overlap and leaves gaps null', () => {
+  const t0 = Date.parse('2026-12-18T10:00:00.000Z');
+  const times = [
+    new Date(t0).toISOString(),
+    new Date(t0 + 15 * 60_000).toISOString(),
+    new Date(t0 + 30 * 60_000).toISOString(),
+  ];
+
+  // Provide samples covering bucket 0 and bucket 2, leaving bucket 1 completely missing
+  const samples = [
+    { from: t0 - 10 * 60_000, time: t0 + 120_000, value: 0.5 },
+    { from: t0 + 120_000, time: t0 + 8 * 60_000, value: 1.5 },
+    { from: t0 + 25 * 60_000, time: t0 + 35 * 60_000, value: 3.2 },
+  ];
+
+  const aligned = alignStealToTimeline(times, samples, 15 * 60_000);
+  assert.equal(aligned.length, 3);
+  assert.ok(aligned[0] !== null && aligned[0] > 0.5 && aligned[0] < 1.5);
+  assert.equal(aligned[1], null); // insufficient coverage -> honest gap, never fake zero
+  assert.equal(aligned[2], 3.2);
+
+  assert.equal(parseCpuStealMultiplier('10'), 10);
+  assert.equal(parseCpuStealMultiplier('invalid'), 10);
+  assert.equal(scaleStealForChart(0.45, 10), 4.5);
+  assert.equal(scaleStealForChart(15, 10), 100); // clamped to 100% chart ceiling
+  assert.equal(scaleStealForChart(null, 10), null);
+});
+

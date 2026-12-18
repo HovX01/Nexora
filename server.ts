@@ -554,34 +554,120 @@ function generateLoadHistory(def: SeedNodeDefinition, hours: number) {
 }
 
 function generatePingHistory(def: SeedNodeDefinition, hours: number) {
-  const tasks = [
-    { id: 1, name: 'Cloudflare Anycast', target: '1.1.1.1', offset: 0 },
-    { id: 2, name: 'Frankfurt IX Probe', target: 'fra-ix.probe.net', offset: 9.2 },
-    { id: 3, name: 'US-East Core Relay', target: 'iad-core.probe.net', offset: 14.5 },
+  const probeDefs = [
+    { id: 1, name: 'Cloudflare Anycast', type: 'icmp', target: '1.1.1.1', offset: 0 },
+    { id: 2, name: 'Frankfurt IX Probe', type: 'tcping', target: 'fra-ix.probe.net:443', offset: 9.2 },
+    { id: 3, name: 'US-East Core Relay', type: 'icmp', target: 'iad-core.probe.net', offset: 14.5 },
   ];
-  const pointsPerTask = 24;
+  const pointsPerTask = hours <= 1 ? 20 : 28;
   const nowMs = Date.now();
   const spanMs = hours * 3600 * 1000;
-  const stepMs = spanMs / (pointsPerTask - 1);
+  const stepMs = spanMs / Math.max(1, pointsPerTask - 1);
 
-  const records = [];
-  for (const task of tasks) {
+  const records: Array<{ task_id: number; time: string; value: number; client: string }> = [];
+  const tasks = [];
+
+  for (const probe of probeDefs) {
+    const validVals: number[] = [];
+    let dropped = 0;
+    let latestVal = -1;
+
     for (let i = 0; i < pointsPerTask; i++) {
       const ts = nowMs - spanMs + i * stepMs;
       const isOfflineGap = !def.online && nowMs - ts < 23 * 60 * 1000;
-      const jitter = Math.sin(ts / 900_000 + def.phaseOffset + task.id) * 2.4;
+      const isSimulatedDrop =
+        def.uuid === 'node-hel-01' && probe.id === 3 && (i === 9 || i === 18);
+
+      const jitter = Math.sin(ts / 900_000 + def.phaseOffset + probe.id) * 2.4;
       const base = def.baseLatencyMs > 0 ? def.baseLatencyMs : 28.0;
+      const val =
+        isOfflineGap || isSimulatedDrop
+          ? -1
+          : Number(Math.max(1.2, base + probe.offset + jitter).toFixed(1));
+
+      if (val < 0) {
+        dropped += 1;
+      } else {
+        validVals.push(val);
+      }
+      latestVal = val;
+
       records.push({
+        task_id: probe.id,
         time: new Date(ts).toISOString(),
-        task_id: task.id,
-        task_name: task.name,
-        target: task.target,
-        latency_ms: isOfflineGap ? -1 : Number(Math.max(1.2, base + task.offset + jitter).toFixed(1)),
-        loss_percent: isOfflineGap ? 100 : 0,
+        value: val,
+        client: def.uuid,
       });
     }
+
+    const sorted = [...validVals].sort((a, b) => a - b);
+    const avg =
+      validVals.length > 0
+        ? Number((validVals.reduce((a, b) => a + b, 0) / validVals.length).toFixed(1))
+        : 0;
+
+    tasks.push({
+      id: probe.id,
+      name: probe.name,
+      type: probe.type,
+      target: probe.target,
+      interval: 60,
+      loss: Number(((dropped / pointsPerTask) * 100).toFixed(1)),
+      min: sorted.length > 0 ? sorted[0] : 0,
+      max: sorted.length > 0 ? sorted[sorted.length - 1] : 0,
+      avg,
+      latest: latestVal >= 0 ? latestVal : 0,
+      p50: sorted.length > 0 ? sorted[Math.floor(sorted.length * 0.5)] : 0,
+      p99: sorted.length > 0 ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))] : 0,
+      total: pointsPerTask,
+    });
   }
-  return records;
+
+  return { count: records.length, tasks, records };
+}
+
+function generateCpuStealSamples(def: SeedNodeDefinition, fromMs: number, toMs: number) {
+  const intervalMs = 120_000;
+  const maxIntervals = 720;
+  const rawSpan = Math.max(intervalMs, toMs - fromMs);
+  const startMs = Math.max(fromMs, toMs - maxIntervals * intervalMs);
+  const alignedStart = Math.floor(startMs / intervalMs) * intervalMs;
+  const baseSteal =
+    def.uuid === 'node-hel-01'
+      ? 2.45
+      : def.uuid === 'node-iad-02'
+        ? 0.58
+        : def.uuid === 'node-sin-01'
+          ? 0.12
+          : 0.34;
+
+  const samples: Array<{ from: number; time: number; value: number }> = [];
+  const nowMs = Date.now();
+
+  for (let t = alignedStart; t + intervalMs <= toMs; t += intervalMs) {
+    const end = t + intervalMs;
+    if (end < fromMs) continue;
+    // Honest gap during offline window
+    if (!def.online && nowMs - end < 23 * 60 * 1000) continue;
+
+    const wave =
+      Math.sin(t / 720_000 + def.phaseOffset) * 0.45 +
+      Math.cos(t / 290_000 + def.phaseOffset * 1.7) * 0.25;
+    const spike =
+      def.uuid === 'node-hel-01' && Math.sin(t / 1_500_000) > 0.72 ? 1.4 : 0;
+    const val = Math.max(
+      0.02,
+      Math.min(18, Number((baseSteal + wave * (baseSteal * 0.55) + spike).toFixed(2)))
+    );
+
+    samples.push({
+      from: t,
+      time: end,
+      value: val,
+    });
+  }
+
+  return { intervalMs, spanMs: rawSpan, samples };
 }
 
 async function startServer() {
@@ -600,6 +686,15 @@ async function startServer() {
         theme_settings: {
           defaultTheme: 'light',
           defaultServerView: 'cards',
+          earthViewMode: 'earth',
+          offlineNodesLast: false,
+          showLatencyMonitor: true,
+          homePingLineCount: 2,
+          homePingTaskOrder: '[]',
+          pingNetworkOrder: '',
+          enableCpuSteal: true,
+          cpuStealMultiplier: 10,
+          cpuStealDefaultVisible: true,
           showNodePrice: true,
           showNodeTags: true,
           showExpenseSummary: true,
@@ -607,6 +702,7 @@ async function startServer() {
           brandTagline: 'Infrastructure at a Glance.',
         },
         supported_time_ranges: [...SUPPORTED_TIME_RANGES],
+        ping_record_preserve_time: 720,
         komari_version: '1.0.8',
       },
     });
@@ -810,7 +906,73 @@ async function startServer() {
     res.json({
       status: 'success',
       message: '',
-      data: { records: generatePingHistory(def, hours) },
+      data: generatePingHistory(def, hours),
+    });
+  });
+
+  // Companion `komari-plugin-cpu-steal-monitor` preview endpoints
+  app.get('/api/plugin/cpu-steal-monitor/v1/history', (req, res) => {
+    const uuid = typeof req.query.uuid === 'string' ? req.query.uuid : '';
+    const def = SEED_NODES.find((n) => n.uuid === uuid);
+    if (!def) {
+      res.status(404).json({ error: 'Node not found' });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const toMs = Number(req.query.to) || nowMs;
+    const fromMs = Number(req.query.from) || toMs - 24 * 3600 * 1000;
+    const { samples } = generateCpuStealSamples(def, fromMs, toMs);
+
+    res.json({
+      schemaVersion: 1,
+      uuid: def.uuid,
+      intervalSeconds: 120,
+      samples,
+    });
+  });
+
+  app.get('/api/plugin/cpu-steal-monitor/v1/summary', (req, res) => {
+    const rawUuids = typeof req.query.uuids === 'string' ? req.query.uuids : '';
+    const requestedUuids = rawUuids
+      .split(',')
+      .map((u) => u.trim())
+      .filter(Boolean);
+    const targetNodes =
+      requestedUuids.length > 0
+        ? SEED_NODES.filter((n) => requestedUuids.includes(n.uuid))
+        : SEED_NODES;
+
+    const nowMs = Date.now();
+    const toMs = Number(req.query.to) || nowMs;
+    const fromMs = Number(req.query.from) || toMs - 3600 * 1000;
+
+    const nodes = targetNodes.map((def) => {
+      const { samples } = generateCpuStealSamples(def, fromMs, toMs);
+      const values = samples.map((s) => s.value);
+      const latest = values.length > 0 ? values[values.length - 1] : null;
+      const average =
+        values.length > 0
+          ? Number((values.reduce((a, b) => a + b, 0) / values.length).toFixed(2))
+          : null;
+      const max = values.length > 0 ? Math.max(...values) : null;
+      const observedSeconds = samples.length * 120;
+      const expectedSeconds = Math.max(120, Math.round((toMs - fromMs) / 1000));
+      return {
+        uuid: def.uuid,
+        latest,
+        average,
+        max,
+        sampleCount: samples.length,
+        observedSeconds,
+        coverageRatio: Number(Math.min(1, observedSeconds / expectedSeconds).toFixed(2)),
+      };
+    });
+
+    res.json({
+      schemaVersion: 1,
+      intervalSeconds: 120,
+      nodes,
     });
   });
 

@@ -19,6 +19,8 @@ export default function App() {
     regions,
     nodeNetHistory,
     fleetNetHistory,
+    nodePingSummaries,
+    nodeStealSummaries,
     groups,
     tags,
     loading,
@@ -54,8 +56,16 @@ export default function App() {
 
   const baseRanges = publicSettings?.supported_time_ranges ?? [1, 6, 24, 168, 720];
   const supportedRanges = baseRanges.includes(0) ? baseRanges : ([0, ...baseRanges] as const);
-  const tagline = publicSettings?.theme_settings?.brandTagline ?? 'Infrastructure at a Glance.';
-  const defaultViewMode = publicSettings?.theme_settings?.defaultServerView ?? 'cards';
+  const themeSettings = publicSettings?.theme_settings;
+  const tagline = themeSettings?.brandTagline ?? 'Infrastructure at a Glance.';
+  const defaultViewMode = themeSettings?.defaultServerView ?? 'cards';
+  const earthViewMode = themeSettings?.earthViewMode ?? 'earth';
+  const offlineNodesLast = Boolean(themeSettings?.offlineNodesLast);
+  const showLatencyMonitor = themeSettings?.showLatencyMonitor !== false;
+  const enableCpuSteal = themeSettings?.enableCpuSteal !== false;
+  const cpuStealMultiplier = themeSettings?.cpuStealMultiplier ?? 10;
+  const cpuStealDefaultVisible = themeSettings?.cpuStealDefaultVisible !== false;
+  const pingPreserveHours = publicSettings?.ping_record_preserve_time;
   const isAdmin = canViewExpenseSummary(me);
   const showPrivateIp = isAdmin;
 
@@ -105,6 +115,12 @@ export default function App() {
                   showTags
                   lastUpdated={lastUpdated}
                   supportedRanges={[...supportedRanges]}
+                  pingPreserveHours={pingPreserveHours}
+                  showLatencyMonitor={showLatencyMonitor}
+                  stealSummary={nodeStealSummaries[selectedServer.node.uuid] ?? null}
+                  enableCpuSteal={enableCpuSteal}
+                  cpuStealMultiplier={cpuStealMultiplier}
+                  cpuStealDefaultVisible={cpuStealDefaultVisible}
                   onBack={handleBackToOverview}
                 />
               ) : (
@@ -115,6 +131,8 @@ export default function App() {
                   regions={regions}
                   nodeNetHistory={nodeNetHistory}
                   fleetNetHistory={fleetNetHistory}
+                  nodePingSummaries={nodePingSummaries}
+                  nodeStealSummaries={nodeStealSummaries}
                   fleetStats={fleetStats}
                   expenseSummary={expenseSummary}
                   loading={loading}
@@ -124,6 +142,8 @@ export default function App() {
                   lastUpdated={lastUpdated}
                   supportedRanges={[...supportedRanges]}
                   defaultViewMode={defaultViewMode}
+                  earthViewMode={earthViewMode}
+                  offlineNodesLast={offlineNodesLast}
                   onSelectServer={handleSelectServer}
                 />
               )}

@@ -10,9 +10,12 @@ import type {
   KomariNode,
   KomariPublicSettings,
   NodeNetSample,
+  NodeStealSummary,
+  PingTaskSummary,
   ServerOverviewItem,
 } from '../types/komari';
 import {
+  buildPingTaskSummaries,
   computeFleetExpenseSummary,
   computeFleetStats,
   computeRegionSummaries,
@@ -20,6 +23,8 @@ import {
   extractUniqueGroups,
   extractUniqueTags,
   mergeNodesWithLive,
+  parseHomePingLineCount,
+  selectHomePingTasks,
 } from '../utils/telemetry';
 
 type LiveTransport = 'http' | 'ws';
@@ -41,6 +46,8 @@ export function useKomariData() {
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [nodeNetHistory, setNodeNetHistory] = useState<Record<string, NodeNetSample[]>>({});
   const [fleetNetHistory, setFleetNetHistory] = useState<NodeNetSample[]>([]);
+  const [nodePingSummaries, setNodePingSummaries] = useState<Record<string, PingTaskSummary[]>>({});
+  const [nodeStealSummaries, setNodeStealSummaries] = useState<Record<string, NodeStealSummary>>({});
 
   const pollTimerRef = useRef<number | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -242,6 +249,101 @@ export function useKomariData() {
     setAcknowledgedAlertIds(new Set(alerts.map((a) => a.id)));
   }, [alerts]);
 
+  const nodeUuidsKey = useMemo(() => nodes.map((n) => n.uuid).join(','), [nodes]);
+  const showLatencyMonitor = publicSettings?.theme_settings?.showLatencyMonitor !== false;
+  const homePingLineCount = parseHomePingLineCount(
+    publicSettings?.theme_settings?.homePingLineCount
+  );
+  const homePingTaskOrder = publicSettings?.theme_settings?.homePingTaskOrder;
+  const pingNetworkOrder = publicSettings?.theme_settings?.pingNetworkOrder;
+  const enableCpuSteal = publicSettings?.theme_settings?.enableCpuSteal !== false;
+
+  // Fetch lightweight 1h ping summaries for overview node cards when configured
+  useEffect(() => {
+    if (!showLatencyMonitor || homePingLineCount <= 0 || nodes.length === 0) {
+      setNodePingSummaries({});
+      return;
+    }
+
+    let cancelled = false;
+    const uuids = nodes.slice(0, 32).map((n) => n.uuid);
+
+    const syncPings = async () => {
+      const settled = await Promise.allSettled(
+        uuids.map(async (uuid) => {
+          const res = await komariApi.getPingHistory(uuid, 1);
+          const allSummaries = buildPingTaskSummaries(res);
+          const selected = selectHomePingTasks(
+            allSummaries,
+            homePingLineCount,
+            homePingTaskOrder,
+            pingNetworkOrder
+          );
+          return [uuid, selected] as const;
+        })
+      );
+      if (cancelled) return;
+      const next: Record<string, PingTaskSummary[]> = {};
+      for (const r of settled) {
+        if (r.status === 'fulfilled' && r.value[1].length > 0) {
+          next[r.value[0]] = r.value[1];
+        }
+      }
+      setNodePingSummaries(next);
+    };
+
+    void syncPings();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void syncPings();
+      }
+    }, 60_000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    nodeUuidsKey,
+    showLatencyMonitor,
+    homePingLineCount,
+    homePingTaskOrder,
+    pingNetworkOrder,
+  ]);
+
+  // Fetch optional `komari-plugin-cpu-steal-monitor` 1h node summaries (degrades silently if absent)
+  useEffect(() => {
+    if (!enableCpuSteal || nodes.length === 0) {
+      setNodeStealSummaries({});
+      return;
+    }
+
+    let cancelled = false;
+    const uuids = nodes.map((n) => n.uuid);
+
+    const syncSteal = async () => {
+      const nowMs = Date.now();
+      const map = await komariApi.getCpuStealSummary(uuids, nowMs - 3600 * 1000, nowMs);
+      if (!cancelled) {
+        setNodeStealSummaries(map);
+      }
+    };
+
+    void syncSteal();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void syncSteal();
+      }
+    }, 120_000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodeUuidsKey, enableCpuSteal]);
+
   return {
     publicSettings,
     me,
@@ -252,6 +354,8 @@ export function useKomariData() {
     regions,
     nodeNetHistory,
     fleetNetHistory,
+    nodePingSummaries,
+    nodeStealSummaries,
     groups,
     tags,
     alerts,

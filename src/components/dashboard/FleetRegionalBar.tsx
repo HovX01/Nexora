@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Globe2, X } from 'lucide-react';
 import type {
+  EarthViewMode,
   FleetSummaryStats,
   NodeNetSample,
   RegionSummary,
@@ -16,6 +17,7 @@ interface FleetRegionalBarProps {
   regions: RegionSummary[];
   fleetNetHistory: NodeNetSample[];
   selectedRegion: string;
+  earthViewMode?: EarthViewMode;
   onSelectRegion: (code: string) => void;
 }
 
@@ -187,8 +189,9 @@ function projectPoint(
 const DottedGlobe: React.FC<{
   regions: RegionSummary[];
   selectedRegion: string;
+  animate?: boolean;
   onSelectRegion: (code: string) => void;
-}> = React.memo(({ regions, selectedRegion, onSelectRegion }) => {
+}> = React.memo(({ regions, selectedRegion, animate = true, onSelectRegion }) => {
   const size = 168;
   const cx = size / 2;
   const cy = size / 2;
@@ -221,8 +224,10 @@ const DottedGlobe: React.FC<{
 
   const regionsRef = useRef(regions);
   const selectedRegionRef = useRef(selectedRegion);
+  const animateRef = useRef(animate);
   regionsRef.current = regions;
   selectedRegionRef.current = selectedRegion;
+  animateRef.current = animate;
 
   // Smoothly focus globe when user picks a country in the regional list
   useEffect(() => {
@@ -275,7 +280,12 @@ const DottedGlobe: React.FC<{
             const decay = Math.pow(0.93, dtScale);
             s.velLon *= decay;
             s.velLat *= decay;
-          } else if (!s.hovering && !prefersReducedMotion && now >= s.resumeAutoAt) {
+          } else if (
+            animateRef.current &&
+            !s.hovering &&
+            !prefersReducedMotion &&
+            now >= s.resumeAutoAt
+          ) {
             // Calm, gentle auto-rotation
             s.lon = normalizeLonDeg(s.lon + 0.14 * dtScale);
             // Softly ease latitude back toward pleasant 22° northern tilt
@@ -554,6 +564,7 @@ export const FleetRegionalBar: React.FC<FleetRegionalBarProps> = ({
   regions,
   fleetNetHistory,
   selectedRegion,
+  earthViewMode = 'earth',
   onSelectRegion,
 }) => {
   const [regionsOpen, setRegionsOpen] = useState(() =>
@@ -733,13 +744,16 @@ export const FleetRegionalBar: React.FC<FleetRegionalBarProps> = ({
           data-testid="region-overview-panel"
           className="flex flex-col items-center gap-6 border-b border-[#E8E6E1] dark:border-[#27272A] pb-6 md:flex-row md:items-center md:gap-10"
         >
-          <div className="hidden sm:block">
-            <DottedGlobe
-              regions={regions}
-              selectedRegion={selectedRegion}
-              onSelectRegion={onSelectRegion}
-            />
-          </div>
+          {earthViewMode !== 'hide' && (
+            <div className="hidden sm:block">
+              <DottedGlobe
+                regions={regions}
+                selectedRegion={selectedRegion}
+                animate={earthViewMode !== 'earth-stop'}
+                onSelectRegion={onSelectRegion}
+              />
+            </div>
+          )}
 
           <div className="grid w-full flex-1 grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
             {regions.map((region) => {

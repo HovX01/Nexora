@@ -13,6 +13,8 @@ export type ThemeMode = 'dark' | 'light';
 
 export type ServerViewMode = 'table' | 'cards';
 
+export type EarthViewMode = 'earth' | 'earth-stop' | 'hide';
+
 export type ServerStatusFilter = 'all' | 'online' | 'offline';
 
 export type ServerSortField =
@@ -46,15 +48,25 @@ export interface KomariPublicSettings {
   theme: string;
   theme_settings: NexoraPublicThemeSettings;
   supported_time_ranges?: TimeRangeHours[];
+  ping_record_preserve_time?: number;
   komari_version?: string;
 }
 
 export interface NexoraPublicThemeSettings {
   defaultTheme: ThemeMode;
   defaultServerView: ServerViewMode;
-  showNodePrice: boolean;
-  showNodeTags: boolean;
-  showExpenseSummary: boolean;
+  earthViewMode?: EarthViewMode;
+  offlineNodesLast?: boolean;
+  showLatencyMonitor?: boolean;
+  homePingLineCount?: number | string;
+  homePingTaskOrder?: string | Array<number | string>;
+  pingNetworkOrder?: string;
+  enableCpuSteal?: boolean;
+  cpuStealMultiplier?: number | string;
+  cpuStealDefaultVisible?: boolean;
+  showNodePrice?: boolean;
+  showNodeTags?: boolean;
+  showExpenseSummary?: boolean;
   refreshIntervalSeconds: number;
   brandTagline: string;
 }
@@ -252,15 +264,72 @@ export interface LoadHistoryRecord {
 }
 
 /**
- * Historical ping / latency record returned by GET /api/records/ping.
+ * Komari Ping task metadata returned alongside `/api/records/ping`.
+ */
+export interface KomariPingTaskMeta {
+  id: number;
+  name: string;
+  type?: string;
+  target?: string;
+  interval?: number;
+  loss?: number;
+  min?: number;
+  max?: number;
+  avg?: number;
+  latest?: number;
+  p50?: number;
+  p99?: number;
+  total?: number;
+}
+
+/**
+ * Historical ping / latency record normalized from GET /api/records/ping.
  */
 export interface PingRecord {
   time: string;
   task_id: number;
   task_name: string;
   target: string;
-  latency_ms: number;
+  latency_ms: number; // < 0 means packet loss / timeout
   loss_percent: number;
+}
+
+export interface PingHistoryResponse {
+  tasks: KomariPingTaskMeta[];
+  records: PingRecord[];
+}
+
+export interface PingTaskSummary {
+  taskId: number;
+  name: string;
+  target: string;
+  type: string;
+  latestMs: number | null;
+  avgMs: number | null;
+  minMs: number | null;
+  maxMs: number | null;
+  lossPercent: number;
+  sampleCount: number;
+  recentValues: (number | null)[];
+}
+
+/**
+ * CPU Steal interval sample returned by `komari-plugin-cpu-steal-monitor`.
+ */
+export interface StealSample {
+  from: number; // unix ms
+  time: number; // unix ms
+  value: number; // percentage 0..100
+}
+
+export interface NodeStealSummary {
+  uuid: string;
+  latest: number | null;
+  average: number | null;
+  max: number | null;
+  sampleCount: number;
+  observedSeconds: number;
+  coverageRatio: number;
 }
 
 /**

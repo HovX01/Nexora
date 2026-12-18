@@ -179,6 +179,50 @@ body[data-scroll-locked] {
   animation: nx-cell-pulse 1.8s ease-in-out infinite;
 }
 
+@keyframes nx-latency-sweep {
+  0% {
+    stroke-dashoffset: 68;
+    opacity: 0.2;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: -68;
+    opacity: 0.2;
+  }
+}
+
+@keyframes nx-latency-sweep-wide {
+  0% {
+    stroke-dashoffset: 280;
+    opacity: 0.15;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dashoffset: -280;
+    opacity: 0.15;
+  }
+}
+
+.nx-latency-sweep {
+  stroke-dasharray: 12 56;
+  animation: nx-latency-sweep 2.6s linear infinite;
+}
+
+.nx-latency-sweep-wide {
+  stroke-dasharray: 36 244;
+  animation: nx-latency-sweep-wide 3.1s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
