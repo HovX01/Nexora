@@ -149,7 +149,7 @@ export const ServerCard: React.FC<ServerCardProps> = React.memo(
                     )}
                     data-testid={`card-steal-${node.uuid}`}
                   >
-                    St {stealLatest.toFixed(1)}%
+                    St <AnimatedNumber value={stealLatest} format={(v) => `${v.toFixed(1)}%`} />
                   </span>
                 )}
               </div>
@@ -205,7 +205,9 @@ export const ServerCard: React.FC<ServerCardProps> = React.memo(
               <div className="flex items-baseline justify-between gap-1 text-[11px]">
                 <span className="text-[#52525B] dark:text-[#A1A1AA]">Traffic</span>
                 {item.traffic.hasLimit ? (
-                  <span
+                  <AnimatedNumber
+                    value={trafficPct}
+                    format={(v) => `${Math.round(v)}%`}
                     className={cn(
                       'font-mono text-xs font-semibold tabular-nums shrink-0',
                       trafficPct >= 90
@@ -214,9 +216,7 @@ export const ServerCard: React.FC<ServerCardProps> = React.memo(
                           ? 'text-[#D97706] dark:text-[#F59E0B]'
                           : 'text-[#171717] dark:text-[#F4F4F5]'
                     )}
-                  >
-                    {Math.round(trafficPct)}%
-                  </span>
+                  />
                 ) : (
                   <span className="font-mono text-[10px] text-[#71717A] dark:text-[#A1A1AA] shrink-0">
                     Unlim
@@ -307,7 +307,10 @@ export const ServerCard: React.FC<ServerCardProps> = React.memo(
                                 : 'text-[#D97706] dark:text-[#F59E0B]'
                             )}
                           >
-                            {probe.lossPercent.toFixed(0)}% loss
+                            <AnimatedNumber
+                              value={probe.lossPercent}
+                              format={(v) => `${v.toFixed(0)}% loss`}
+                            />
                           </span>
                         )}
                         {probe.latestMs !== null ? (

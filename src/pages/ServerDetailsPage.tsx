@@ -255,10 +255,8 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
       if (!silent) {
         setLoadingPing(true);
         setPingError(null);
-        setPingChartAnimate(true);
-      } else {
-        setPingChartAnimate(false);
       }
+      setPingChartAnimate(true);
       try {
         const res = await komariApi.getPingHistory(node.uuid, hours);
         setPingResponse(res);
@@ -1053,11 +1051,21 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
                     {/* Summary telemetry row */}
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-[#F0EEE9] dark:border-[#222226] pt-2.5 font-mono text-[11px] tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
                       <div className="flex items-center gap-1.5">
-                        <span>Avg {formatLatencyMs(probe.avgMs)}</span>
+                        <span>
+                          Avg{' '}
+                          {probe.avgMs !== null ? (
+                            <AnimatedNumber value={probe.avgMs} format={(v) => formatLatencyMs(v)} />
+                          ) : (
+                            formatLatencyMs(null)
+                          )}
+                        </span>
                         {jitterMs !== null && (
                           <>
                             <span className="opacity-40">·</span>
-                            <span>Jitter {jitterMs.toFixed(1)} ms</span>
+                            <span>
+                              Jitter{' '}
+                              <AnimatedNumber value={jitterMs} format={(v) => `${v.toFixed(1)} ms`} />
+                            </span>
                           </>
                         )}
                       </div>
@@ -1070,7 +1078,10 @@ export const ServerDetailsPage: React.FC<ServerDetailsPageProps> = ({
                               : ''
                         )}
                       >
-                        {probe.lossPercent.toFixed(1)}% loss
+                        <AnimatedNumber
+                          value={probe.lossPercent}
+                          format={(v) => `${v.toFixed(1)}% loss`}
+                        />
                       </span>
                     </div>
                   </div>

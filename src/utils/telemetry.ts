@@ -6,6 +6,7 @@ import type {
   KomariNode,
   KomariPingTaskMeta,
   LoadHistoryRecord,
+  NodeNetSample,
   NodeTrafficUsage,
   PingHistoryResponse,
   PingRecord,
@@ -1766,5 +1767,53 @@ export function scaleStealForChart(
   }
   const safeMult = Number.isFinite(multiplier) && multiplier > 0 ? multiplier : 1;
   return Number(Math.min(100, Math.max(0, realSteal * safeMult)).toFixed(2));
+}
+
+/**
+ * Pure linear interpolation for nullable latency series (keeps null gaps honest).
+ * Used to drive 60fps rAF waveform transitions without CSS path-morph flicker.
+ */
+export function interpolateNullableSeries(
+  from: Array<number | null>,
+  to: Array<number | null>,
+  progress: number
+): Array<number | null> {
+  const t = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 1));
+  if (t >= 1 || from.length === 0 || from.length !== to.length) {
+    return to;
+  }
+  return to.map((targetVal, idx) => {
+    const startVal = from[idx];
+    if (
+      targetVal === null ||
+      !Number.isFinite(targetVal) ||
+      startVal === null ||
+      !Number.isFinite(startVal)
+    ) {
+      return targetVal;
+    }
+    return startVal + (targetVal - startVal) * t;
+  });
+}
+
+/**
+ * Pure linear interpolation for dual-channel network sparkline samples ({ up, down }).
+ */
+export function interpolateNetSamples(
+  from: NodeNetSample[],
+  to: NodeNetSample[],
+  progress: number
+): NodeNetSample[] {
+  const t = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 1));
+  if (t >= 1 || from.length === 0 || from.length !== to.length) {
+    return to;
+  }
+  return to.map((target, idx) => {
+    const start = from[idx];
+    return {
+      up: start.up + (target.up - start.up) * t,
+      down: start.down + (target.down - start.down) * t,
+    };
+  });
 }
 

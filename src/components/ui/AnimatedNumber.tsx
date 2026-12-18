@@ -25,13 +25,20 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
   const [display, setDisplay] = useState<string>(() => format(safeValue));
   const formatRef = useRef(format);
   formatRef.current = format;
+  const lastTargetRef = useRef<number>(safeValue);
 
   useEffect(() => {
     if (prefersReducedMotion) {
+      lastTargetRef.current = safeValue;
       motionVal.set(safeValue);
       setDisplay(formatRef.current(safeValue));
       return;
     }
+
+    if (lastTargetRef.current === safeValue) {
+      return;
+    }
+    lastTargetRef.current = safeValue;
 
     const controls = animate(motionVal, safeValue, {
       duration,

@@ -32,6 +32,8 @@ import {
   formatUptime,
   getCountryDisplayName,
   getLatencyRangePosition,
+  interpolateNetSamples,
+  interpolateNullableSeries,
   mergeHistoryWithLiveSamples,
   mergeNodesWithLive,
   normalizePingHistoryResponse,
@@ -674,5 +676,33 @@ test('alignStealToTimeline aligns 120s intervals with weighted overlap and leave
   assert.equal(scaleStealForChart(0.45, 10), 4.5);
   assert.equal(scaleStealForChart(15, 10), 100); // clamped to 100% chart ceiling
   assert.equal(scaleStealForChart(null, 10), null);
+});
+
+test('interpolateNullableSeries and interpolateNetSamples interpolate smoothly and preserve null gaps', () => {
+  assert.deepEqual(
+    interpolateNullableSeries([10, null, 20], [30, null, 40], 0.5),
+    [20, null, 30]
+  );
+  // Mismatched lengths or progress >= 1 snap directly to target
+  assert.deepEqual(interpolateNullableSeries([10, 20], [1, 2, 3], 0.5), [1, 2, 3]);
+  assert.deepEqual(interpolateNullableSeries([10, 20], [30, 40], 1), [30, 40]);
+
+  assert.deepEqual(
+    interpolateNetSamples(
+      [
+        { up: 10, down: 100 },
+        { up: 20, down: 200 },
+      ],
+      [
+        { up: 30, down: 140 },
+        { up: 60, down: 240 },
+      ],
+      0.5
+    ),
+    [
+      { up: 20, down: 120 },
+      { up: 40, down: 220 },
+    ]
+  );
 });
 

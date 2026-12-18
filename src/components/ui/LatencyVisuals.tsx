@@ -1,7 +1,9 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { useSmoothedNullableSeries } from '../../hooks/useSmoothedSeries';
 import { cn } from '../../utils/cn';
 import { formatLatencyMs, getLatencyRangePosition } from '../../utils/telemetry';
+import { AnimatedNumber } from './AnimatedNumber';
 
 interface PlotPoint {
   x: number;
@@ -175,9 +177,10 @@ export const LatencyMiniWave: React.FC<LatencyMiniWaveProps> = React.memo(
     const prefersReducedMotion = useReducedMotion();
     const width = 220;
     const height = 20;
+    const smoothedValues = useSmoothedNullableSeries(values, 480);
     const geom = React.useMemo(
-      () => buildSegmentedGeometry(values, width, height, 3, 2.5),
-      [values]
+      () => buildSegmentedGeometry(smoothedValues, width, height, 3, 2.5),
+      [smoothedValues]
     );
 
     const strokeClass =
@@ -281,6 +284,7 @@ export const LatencyMiniWave: React.FC<LatencyMiniWaveProps> = React.memo(
                 <path
                   key={`sweep-${i}`}
                   d={d}
+                  pathLength={100}
                   className={cn(strokeClass, 'nx-latency-sweep-wide')}
                   strokeWidth="2.2"
                   strokeLinecap="round"
@@ -308,10 +312,10 @@ export const LatencyMiniWave: React.FC<LatencyMiniWaveProps> = React.memo(
           {/* Live circular signal tip */}
           {active && geom.lastValidPoint && (
             <span
-              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-[left,top] duration-300 ease-out"
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
               style={{
-                left: `${tipLeftPct.toFixed(1)}%`,
-                top: `${tipTopPct.toFixed(1)}%`,
+                left: `${tipLeftPct.toFixed(2)}%`,
+                top: `${tipTopPct.toFixed(2)}%`,
               }}
             >
               {!prefersReducedMotion && (
@@ -352,9 +356,10 @@ export const LatencyProbeWave: React.FC<LatencyProbeWaveProps> = React.memo(
     const width = 260;
     const height = 46;
 
+    const smoothedValues = useSmoothedNullableSeries(values, 480);
     const geom = React.useMemo(
-      () => buildSegmentedGeometry(values, width, height, 6, 4),
-      [values]
+      () => buildSegmentedGeometry(smoothedValues, width, height, 6, 4),
+      [smoothedValues]
     );
 
     const gradId = `nx-lat-grad-${uid}`;
@@ -445,6 +450,7 @@ export const LatencyProbeWave: React.FC<LatencyProbeWaveProps> = React.memo(
                   <path
                     key={`pulse-${i}`}
                     d={d}
+                    pathLength={100}
                     stroke={color}
                     strokeWidth="2.4"
                     strokeLinecap="round"
@@ -471,10 +477,10 @@ export const LatencyProbeWave: React.FC<LatencyProbeWaveProps> = React.memo(
             {/* Live circular tip beacon */}
             {active && geom.lastValidPoint && (
               <span
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-[left,top] duration-300 ease-out"
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
                 style={{
-                  left: `${tipLeftPct.toFixed(1)}%`,
-                  top: `${tipTopPct.toFixed(1)}%`,
+                  left: `${tipLeftPct.toFixed(2)}%`,
+                  top: `${tipTopPct.toFixed(2)}%`,
                 }}
               >
                 {!prefersReducedMotion && (
@@ -509,8 +515,12 @@ export const LatencyProbeWave: React.FC<LatencyProbeWaveProps> = React.memo(
               />
             </div>
             <div className="flex items-center justify-between font-mono text-[10px] tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
-              <span>Min {formatLatencyMs(minMs)}</span>
-              <span>Max {formatLatencyMs(maxMs)}</span>
+              <span>
+                Min <AnimatedNumber value={minMs} format={(v) => formatLatencyMs(v)} />
+              </span>
+              <span>
+                Max <AnimatedNumber value={maxMs} format={(v) => formatLatencyMs(v)} />
+              </span>
             </div>
           </div>
         )}

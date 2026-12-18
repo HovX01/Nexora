@@ -637,11 +637,17 @@ export const FleetRegionalBar: React.FC<FleetRegionalBarProps> = ({
 
             {/* Quiet inline fleet resource summary */}
             <div className="hidden xl:flex items-center gap-2 whitespace-nowrap text-xs font-mono tabular-nums text-[#71717A] dark:text-[#A1A1AA]">
-              <span>CPU {formatPercent(fleetStats.avgCpuPercent, 1)}</span>
+              <span>
+                CPU <AnimatedNumber value={fleetStats.avgCpuPercent} format={(v) => formatPercent(v, 1)} />
+              </span>
               <span aria-hidden="true" className="opacity-45">·</span>
-              <span>RAM {formatPercent(fleetStats.memPercent, 1)}</span>
+              <span>
+                RAM <AnimatedNumber value={fleetStats.memPercent} format={(v) => formatPercent(v, 1)} />
+              </span>
               <span aria-hidden="true" className="opacity-45">·</span>
-              <span>Disk {formatPercent(fleetStats.diskPercent, 0)}</span>
+              <span>
+                Disk <AnimatedNumber value={fleetStats.diskPercent} format={(v) => formatPercent(v, 0)} />
+              </span>
               <span aria-hidden="true" className="opacity-45">·</span>
               <span>{fleetStats.totalCores} vCPU</span>
             </div>

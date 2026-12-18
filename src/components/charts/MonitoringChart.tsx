@@ -13,6 +13,7 @@ import { useReducedMotion } from 'motion/react';
 import type { ThemeMode, TimeRangeHours } from '../../types/komari';
 import { cn } from '../../utils/cn';
 import { formatChartTimestamp } from '../../utils/telemetry';
+import { AnimatedNumber } from '../ui/AnimatedNumber';
 import { EmptyState, ErrorBanner, LoadingSkeleton } from '../ui/FeedbackStates';
 
 export interface ChartSeriesDef {
@@ -64,7 +65,7 @@ export const MonitoringChart: React.FC<MonitoringChartProps> = React.memo(
     error = null,
     onRetry,
     height = 240,
-    animateOnChange = false,
+    animateOnChange = true,
     className,
   }) => {
     const prefersReducedMotion = useReducedMotion();
@@ -147,14 +148,6 @@ export const MonitoringChart: React.FC<MonitoringChartProps> = React.memo(
               const isHidden = Boolean(hiddenSeries[s.dataKey]);
               const lookupKey = s.displayDataKey ?? s.dataKey;
               const latestNum = getLatestFiniteValue(lookupKey);
-              const formattedLatest =
-                latestNum !== null
-                  ? s.valueFormatter
-                    ? s.valueFormatter(latestNum)
-                    : valueFormatter
-                      ? valueFormatter(latestNum, s.dataKey)
-                      : `${latestNum.toFixed(1)}${yAxisUnit}`
-                  : null;
 
               const content = (
                 <>
@@ -167,12 +160,21 @@ export const MonitoringChart: React.FC<MonitoringChartProps> = React.memo(
                     aria-hidden="true"
                   />
                   <span className={cn(isHidden && 'line-through opacity-55')}>{s.label}</span>
-                  {formattedLatest && !isHidden && (
+                  {latestNum !== null && !isHidden && (
                     <span
                       className="font-mono font-semibold tabular-nums text-[#171717] dark:text-[#F4F4F5]"
                       data-testid={`chart-live-${s.dataKey}`}
                     >
-                      {formattedLatest}
+                      <AnimatedNumber
+                        value={latestNum}
+                        format={(v) =>
+                          s.valueFormatter
+                            ? s.valueFormatter(v)
+                            : valueFormatter
+                              ? valueFormatter(v, s.dataKey)
+                              : `${v.toFixed(1)}${yAxisUnit}`
+                        }
+                      />
                     </span>
                   )}
                 </>
@@ -321,7 +323,7 @@ export const MonitoringChart: React.FC<MonitoringChartProps> = React.memo(
                     fill={`url(#${gradientPrefix}-${s.dataKey})`}
                     connectNulls={false}
                     isAnimationActive={animateOnChange && !prefersReducedMotion}
-                    animationDuration={650}
+                    animationDuration={500}
                     animationEasing="ease-out"
                     activeDot={{ r: 4, strokeWidth: 0, fill: s.color }}
                   />

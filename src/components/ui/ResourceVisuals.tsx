@@ -1,6 +1,7 @@
 import React from 'react';
 import { Cpu } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
+import { useSmoothedNetSamples } from '../../hooks/useSmoothedSeries';
 import type { NodeNetSample } from '../../types/komari';
 import { cn } from '../../utils/cn';
 import { getResourceSeverity } from '../../utils/telemetry';
@@ -43,7 +44,10 @@ export const TickMeter: React.FC<TickMeterProps> = React.memo(
         )}
       >
         <div
-          className={cn('h-full rounded-full transition-[width] duration-300 ease-out', fillClass)}
+          className={cn(
+            'h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+            fillClass
+          )}
           style={{ width: `${clamped}%` }}
         />
         <span
@@ -102,11 +106,13 @@ export const NetSparkline: React.FC<NetSparklineProps> = React.memo(
     const uid = React.useId().replace(/:/g, '');
     const prefersReducedMotion = useReducedMotion();
 
+    const smoothedSamples = useSmoothedNetSamples(samples, 480);
+
     const padded: NodeNetSample[] =
-      samples.length >= 2
-        ? samples
-        : samples.length === 1
-          ? [samples[0], samples[0]]
+      smoothedSamples.length >= 2
+        ? smoothedSamples
+        : smoothedSamples.length === 1
+          ? [smoothedSamples[0], smoothedSamples[0]]
           : [
               { up: 0, down: 0 },
               { up: 0, down: 0 },
@@ -245,7 +251,7 @@ export const NetSparkline: React.FC<NetSparklineProps> = React.memo(
             <>
               <span
                 className="pointer-events-none absolute right-0 -translate-y-1/2 translate-x-1/2"
-                style={{ top: `${downTopPct.toFixed(1)}%` }}
+                style={{ top: `${downTopPct.toFixed(2)}%` }}
               >
                 {!prefersReducedMotion && (
                   <span className="absolute -inset-1 rounded-full bg-[#2563EB]/35 dark:bg-[#3B82F6]/40 animate-ping" />
@@ -255,7 +261,7 @@ export const NetSparkline: React.FC<NetSparklineProps> = React.memo(
 
               <span
                 className="pointer-events-none absolute right-0 -translate-y-1/2 translate-x-1/2"
-                style={{ top: `${upTopPct.toFixed(1)}%` }}
+                style={{ top: `${upTopPct.toFixed(2)}%` }}
               >
                 {!prefersReducedMotion && (
                   <span className="absolute -inset-1 rounded-full bg-[#EA580C]/35 dark:bg-[#F97316]/40 animate-ping" />

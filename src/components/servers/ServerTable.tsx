@@ -231,7 +231,8 @@ export const ServerTable: React.FC<ServerTableProps> = React.memo(
                           )}
                         />
                         <span className="font-mono text-[10px] tabular-nums text-[#71717A] dark:text-[#A1A1AA] whitespace-nowrap">
-                          {node.cpu_cores}c · L {item.load1.toFixed(2)}
+                          {node.cpu_cores}c · L{' '}
+                          <AnimatedNumber value={item.load1} format={(v) => v.toFixed(2)} />
                         </span>
                       </div>
                       <TickMeter value={item.cpuPercent} active={online} label="CPU utilization" />
@@ -313,7 +314,9 @@ export const ServerTable: React.FC<ServerTableProps> = React.memo(
                           <span className="text-[#71717A] dark:text-[#A1A1AA]">
                             {formatBytes(item.traffic.usedBytes, 1)} / {formatBytes(item.traffic.limitBytes, 0)}
                           </span>
-                          <span
+                          <AnimatedNumber
+                            value={trafficPct}
+                            format={(v) => `${Math.round(v)}%`}
                             className={cn(
                               'font-semibold',
                               trafficPct >= 90
@@ -322,9 +325,7 @@ export const ServerTable: React.FC<ServerTableProps> = React.memo(
                                   ? 'text-[#D97706] dark:text-[#F59E0B]'
                                   : 'text-[#71717A] dark:text-[#A1A1AA]'
                             )}
-                          >
-                            {Math.round(trafficPct)}%
-                          </span>
+                          />
                         </div>
                         <TickMeter
                           value={trafficPct}
