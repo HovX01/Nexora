@@ -1,4 +1,6 @@
 name: Build & Release Komari Theme
+run-name: >-
+  Release Nexora ${{ github.event_name == 'workflow_dispatch' && (inputs.tag || format('auto ({0})', inputs.bump)) || github.ref_name }}
 
 on:
   push:
@@ -7,10 +9,19 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release version tag (e.g. v1.0.1)'
-        required: true
-        default: 'v1.0.1'
+        description: 'Custom tag (e.g. v1.0.2). Leave blank to auto-bump from latest release'
+        required: false
+        default: ''
         type: string
+      bump:
+        description: 'Auto-bump type when tag is left blank'
+        required: false
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
 
 permissions:
   contents: write
@@ -21,6 +32,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -30,15 +43,72 @@ jobs:
       - name: Resolve release tag & version
         id: meta
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_BUMP: ${{ inputs.bump }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
-          else
-            TAG="${GITHUB_REF_NAME}"
+          LATEST_TAG="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)"
+          if [ -z "$LATEST_TAG" ]; then
+            CFG_VER="$(node -e 'console.log(JSON.parse(require("fs").readFileSync("komari-theme.json","utf8")).version || "1.0.0")')"
+            LATEST_TAG="v${CFG_VER#v}"
           fi
+
+          bump_semver() {
+            node -e '
+              const [tag, kind] = process.argv.slice(1);
+              const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(tag || "v1.0.0");
+              let major = m ? Number(m[1]) : 1;
+              let minor = m ? Number(m[2]) : 0;
+              let patch = m ? Number(m[3]) : 0;
+              if (kind === "major") { major += 1; minor = 0; patch = 0; }
+              else if (kind === "minor") { minor += 1; patch = 0; }
+              else { patch += 1; }
+              console.log(`v${major}.${minor}.${patch}`);
+            ' "$1" "$2"
+          }
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TRIMMED_TAG="$(echo "$INPUT_TAG" | xargs)"
+            if [ -n "$TRIMMED_TAG" ]; then
+              TAG="v${TRIMMED_TAG#v}"
+            else
+              TAG="$(bump_semver "$LATEST_TAG" "${INPUT_BUMP:-patch}")"
+            fi
+          else
+            TAG="$REF_NAME"
+          fi
+
           VERSION="${TAG#v}"
+          NEXT_PATCH="$(bump_semver "$TAG" patch)"
+          NEXT_MINOR="$(bump_semver "$TAG" minor)"
+          NEXT_MAJOR="$(bump_semver "$TAG" major)"
+
+          echo "prev_tag=${LATEST_TAG}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "next_patch=${NEXT_PATCH}" >> "$GITHUB_OUTPUT"
+          echo "next_minor=${NEXT_MINOR}" >> "$GITHUB_OUTPUT"
+          echo "next_major=${NEXT_MAJOR}" >> "$GITHUB_OUTPUT"
+
+          echo "Previous version : ${LATEST_TAG}"
+          echo "Releasing version: ${TAG}"
+          echo "Next suggested   : patch=${NEXT_PATCH} | minor=${NEXT_MINOR} | major=${NEXT_MAJOR}"
+
+          {
+            echo "### Nexora Release Version"
+            echo ""
+            echo "| Field | Version |"
+            echo "| :--- | :--- |"
+            echo "| Previous release | \`${LATEST_TAG}\` |"
+            echo "| **Current release** | **\`${TAG}\`** |"
+            echo "| Next patch | \`${NEXT_PATCH}\` |"
+            echo "| Next minor | \`${NEXT_MINOR}\` |"
+            echo "| Next major | \`${NEXT_MAJOR}\` |"
+            echo ""
+            echo "> Tip: Next time you run this workflow manually, you can leave **Custom tag** blank and pick \`patch\`, \`minor\`, or \`major\`."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Sync komari-theme.json version & repository URL
         env:
