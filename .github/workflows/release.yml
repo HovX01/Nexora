@@ -55,7 +55,7 @@ jobs:
           '
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=5000 --fetch-retry-maxtimeout=30000
 
       - name: Build Nexora theme
         run: npm run build
